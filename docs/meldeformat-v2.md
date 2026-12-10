@@ -50,7 +50,7 @@ Zuordnung bekannter Bezeichnungen (Instanz pflegt die Tabelle, Unbekanntes → `
 | Eigenverantwortliches Arbeiten, EVA, Aufgaben | `ausfall` |
 | Betreuung, Aufsicht, Mitbetreuung | `betreuung` |
 | Vertretung, Statt-Vertretung, Sondereinsatz | `vertretung` |
-| Raumänderung, Verlegung, Tausch, Vorziehung | nicht melden |
+| Raumänderung, Raum-Vtr., Verlegung, Tausch, Vorziehung, Klausur | nicht melden |
 
 `fachfremd` nur bei `plan` und `manuell` setzen, und nur wenn das Fach der Vertretung sicher
 bekannt ist. Bei `vp` wird `fachfremd` nie gesendet: ohne Stundenplan ist das ausgefallene Fach
@@ -58,7 +58,15 @@ nicht überprüfbar.
 
 `fach` ist immer das **geplante (ausgefallene) Fach**, nie das Fach der Vertretungslehrkraft.
 Jeder Parser muss für seine Quelle festlegen und mit einer Testseite belegen, welche Spalte das ist
-(Untis-HTML aus DSBmobile: zu prüfen, ob „Fach“ das alte oder neue Fach zeigt).
+(Untis-HTML aus DSBmobile, geprüft an einer Probeseite: Änderungen stehen als `<s>alt</s>?neu`,
+bei Entfall ist das Fach durchgestrichen `<s>G</s>`; ohne `?` ist das Fach unverändert. Maßgeblich
+ist immer der durchgestrichene bzw. einzige Wert. Rote Schrift markiert nur Änderungen seit der
+letzten Planversion und hat keine Bedeutung für die Kategorie).
+
+Parallele Kurse: Eine Klasse kann in derselben Stunde mehrere Zeilen haben (z. B. `REV` und `ETHI`
+in getrennten Gruppen). Jede Zeile wird als eigener Eintrag mit ihrem Fach gemeldet; der Tracker
+zählt eine Klassenstunde als ausgefallen, wenn alle ihre gemeldeten Einträge dieser Stunde
+ausgefallen sind, sonst als teilweise.
 
 ## Fächer
 
