@@ -33,10 +33,13 @@ Der Tracker weist `manuell` immer getrennt aus und kennzeichnet Quoten aus `vp` 
 | `status` | Bedeutung | zählt als Ausfall |
 |---|---|---|
 | `stattgefunden` | Unterricht wie geplant (nur bei `plan`/`manuell`) | nein |
-| `vertretung` | Unterricht durch andere Lehrkraft; optional `fachfremd: true/false` | nein (Qualität getrennt) |
-| `betreuung` | Lehrkraft anwesend, kein Fachunterricht (Aufsicht, „Betreuung“) | ja |
-| `ausfall` | kein Unterricht, keine Lehrkraft (Entfall, EVA, früher Schluss, pädagogischer Tag) | ja |
+| `ausfall` | kein Ersatz: kein Unterricht, keine Lehrkraft (Entfall, EVA, früher Schluss, pädagogischer Tag) | ja |
+| `ausfall_vertretung` | Ersatz durch Unterricht einer anderen Lehrkraft; optional `fachfremd: true/false` | ja |
+| `ausfall_betreuung` | Ersatz durch Aufsicht ohne Fachunterricht („Betreuung“) | ja |
 | `unklar` | Abweichung erkannt, Art nicht sicher zuordenbar | getrennt gezählt |
+
+Alle drei `ausfall*`-Kategorien bedeuten: Die geplante Stunde der eigenen Lehrkraft fand nicht
+statt. Der Tracker weist „Ausfall gesamt“ und die Aufteilung nach Ersatz aus.
 
 Nicht gemeldet werden: Raumänderung, getauschte oder vorgezogene Stunden (fallen nicht aus),
 Ferien und bewegliche Ferientage, Schnee- und Hitzefrei. Pädagogische Tage und
@@ -48,8 +51,8 @@ Zuordnung bekannter Bezeichnungen (Instanz pflegt die Tabelle, Unbekanntes → `
 |---|---|
 | Entfall, Fällt aus, Freisetzung | `ausfall` |
 | Eigenverantwortliches Arbeiten, EVA, Aufgaben | `ausfall` |
-| Betreuung, Aufsicht, Mitbetreuung | `betreuung` |
-| Vertretung, Statt-Vertretung, Sondereinsatz | `vertretung` |
+| Betreuung, Aufsicht, Mitbetreuung | `ausfall_betreuung` |
+| Vertretung, Statt-Vertretung, Sondereinsatz | `ausfall_vertretung` |
 | Raumänderung, Raum-Vtr., Verlegung, Tausch, Vorziehung, Klausur | nicht melden |
 
 `fachfremd` nur bei `plan` und `manuell` setzen, und nur wenn das Fach der Vertretung sicher
@@ -107,7 +110,7 @@ Nicht zuordenbar → `sonstiges`. Der Originalcode wird nicht übertragen.
        {"datum": "2026-12-10", "stunden": [
          {"stunde": 1, "fach": "englisch", "status": "stattgefunden"},
          {"stunde": 2, "fach": "englisch", "status": "ausfall"},
-         {"stunde": 3, "fach": "mathematik", "status": "vertretung", "fachfremd": true}
+         {"stunde": 3, "fach": "mathematik", "status": "ausfall_vertretung", "fachfremd": true}
        ]},
        {"datum": "2026-12-11", "stunden": []}
      ]}
