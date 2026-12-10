@@ -1,0 +1,148 @@
+# Architektur des Trackers
+
+Der Tracker sammelt Ausfalldaten, die lokale [schulausfall](https://github.com/betterbitsbites/schulausfall)-Instanzen
+melden, und wertet sie schulübergreifend öffentlich aus. Das Meldeformat ist in
+[meldeformat-v2.md](meldeformat-v2.md) festgelegt; dieses Dokument beschreibt, wie der Tracker
+gebaut ist.
+
+## Ziel
+
+Belastbare, vergleichbare Zahlen zum Unterrichtsausfall, erhoben automatisch aus den Plänen der
+Schulen statt aus Einzelmeldungen. Vorbild und Abgrenzung: die Elternerhebung in Niedersachsen
+(manuelles Formular, keine Bezugsgröße, Doppelmeldungen gemittelt, Glaubwürdigkeit angreifbar).
+
+**Ziele**
+- Meldungen freigeschalteter Instanzen annehmen, prüfen, je Klasse und Tag genau einmal zählen.
+- Öffentliche Auswertung nach Schulform, Kreis, Bundesland, Stufe, Fach und Kategorie, dazu
+  „Wer macht mit?“.
+- Läuft zunächst in einem LXC im Heimnetz, muss aber ohne Umbau öffentlich betrieben werden
+  können (Datenschutz, Sicherheit) und samt Datenbank auf einen anderen Server umziehen können.
+
+**Nicht-Ziele**
+- Keine Eingabe von Hand im Tracker, keine Elternkonten, keine Erfassung (das macht die Instanz).
+- Keine personenbezogenen Daten von Schülern oder Lehrkräften.
+
+**Darf nicht passieren** (auch wenn alles technisch funktioniert)
+- Rückschluss auf einzelne Lehrkräfte, z. B. „Englisch 07d fehlte am 10.12.“ → Krankheit einer
+  bestimmten Person. Öffentlich gibt es deshalb keine Tageswerte je Klasse und Fach.
+- Zahlen, die belastbarer wirken als sie sind (Schätzungen aus `vp` ohne Kennzeichnung).
+- Unbemerkte Manipulation durch eine einzelne Instanz.
+
+## Ansätze
+
+| | Ansatz | Bewertung |
+|---|---|---|
+| **A** | Eine Flask-App: Annahme-API, Verwaltung und öffentliche Seiten, SQLite | **gewählt**: bekanntes Muster aus schulausfall, ein Dienst, Umzug = Datenverzeichnis kopieren |
+| B | Annahme getrennt; öffentliche Seiten als statische Dateien (z. B. Cloudflare Pages) | später nachrüstbar: Auswertung liefert reine Daten, eine Export-Funktion kann daraus statische Seiten erzeugen. Lokal bringt B keinen Gewinn, solange kein öffentlicher Verkehr ankommt |
+| C | PostgreSQL/Docker | verworfen: Datenmenge (Tausende Zeilen je Schule und Halbjahr) rechtfertigt es nicht |
+
+## Aufbau
+
+Python 3.11+, Flask (App-Factory), Jinja, SQLite (WAL) mit nummerierten Migrationen, gunicorn
+unter systemd, Installer und Update wie bei schulausfall (git fetch + reset --hard, Migrationen
+beim Start).
+
+Module (`tracker/`):
+
+| Modul | Aufgabe |
+|---|---|
+| `db.py`, `migrations/` | Verbindung, Migrationen |
+| `schema.py` | Prüfung einer Meldung gegen Meldeformat v2 (reine Funktion, liefert Fehlerliste) |
+| `annahme.py` | Meldung speichern: ersetzt Daten derselben Instanz für Klasse und Tag |
+| `auswertung.py` | Kennzahlen als reine Daten (dicts), keine Templates; Grundlage für Seiten, JSON und späteren statischen Export |
+| `instanzen.py` | Anmeldung, Token, Freigabe, Sperre |
+| `views_api.py` | `POST /api/v2/anmeldung`, `POST /api/v2/meldung`, `GET /api/v2/status` |
+| `views_public.py` | öffentliche Seiten |
+| `views_admin.py` | Verwaltung |
+| `cli.py` | `tracker admin-passwort`, `tracker export`, `tracker import`, `tracker backup` |
+
+## Daten
+
+Alle veränderlichen Daten liegen in **einem Datenverzeichnis** (Standard `/var/lib/schulausfall-tracker`):
+`tracker.db`, `secret_key`, `config.toml`. Code und Daten sind getrennt.
+
+Tabellen (Kern):
+- `instanz(id, token_hash, status: wartend|frei|gesperrt, schule_kennung, bundesland, kontakt,
+  angemeldet_am, zuletzt_gemeldet_am)`; `kontakt` ist die einzige personenbezogene Angabe und
+  erscheint nie öffentlich.
+- `schule(bundesland, kennung, name, kreis, schulform)`, PK (bundesland, kennung).
+- `klasse(schule, schuljahr, name, stufe)`; Klassenverzeichnis aus `vp`-Meldungen.
+- `meldung_tag(instanz, schule, klasse, datum, erfassung, empfangen_am)`: Abdeckung.
+- `meldung_stunde(… , stunde, fach, status, fachfremd)`.
+- `widerspruch(...)`: wenn zwei Instanzen für dieselbe Klasse und denselben Tag Verschiedenes melden.
+- `abruf_log`: nur Zeit, Instanz, Ergebnis, Größe; **keine IP-Adressen dauerhaft**.
+
+Zählregel: je Klasse und Tag gilt eine Meldung, Rang `plan` > `manuell` > `vp`, bei Gleichstand
+die zuletzt empfangene (wie im Meldeformat). Ausgewertet wird beim Abruf per SQL, nicht vorab
+verdichtet; bei Bedarf später Cache.
+
+## Sicherheit
+
+- **Schreiben nur mit Token.** Token 32 Byte zufällig, einmalig bei der Anmeldung angezeigt,
+  gespeichert nur als SHA-256. Meldungen von `wartend` werden angenommen, fließen aber erst nach
+  Freigabe in öffentliche Zahlen. `gesperrt` → 403.
+- **Eingaben streng prüfen:** JSON-Schema-Prüfung, Größe der Anfrage begrenzt (1 MiB), feste
+  Wertelisten (Status, Fach, Schulform, Bundesland), Datum höchstens 14 Tage zurück und nicht in
+  der Zukunft, Stunde 1–12, Schuljahr passend zum Datum. Eine Instanz darf nur für die Schule
+  melden, mit der sie angemeldet ist.
+- **Begrenzung der Anfragen** je Token und je Absender (Anmeldung strenger als Meldung).
+- **Verwaltung** unter `/admin`: Passwort-Login (gehasht), Sitzungscookie `Secure`/`HttpOnly`/
+  `SameSite=Strict`, CSRF-Schutz über Herkunftsprüfung wie in schulausfall; zusätzlich per
+  Einstellung auf bestimmte Netze beschränkbar (lokal: nur LAN).
+- **Hinter Proxy/Tunnel:** Absender-IP nur aus Kopfzeilen übernehmen, wenn das in der
+  Konfiguration ausdrücklich eingeschaltet ist (ProxyFix mit fester Anzahl), sonst nicht fälschbar.
+- Sicherheits-Header (CSP ohne Fremdquellen, keine externen Skripte oder Schriften), keine
+  Tracking- oder Analysedienste.
+
+## Datenschutz
+
+- Der Tracker kennt nur Schulen, Klassennamen, Stufen, Daten, Stundennummern, kanonische Fächer
+  und Kategorien. Keine Lehrkräfte, Kürzel, Räume oder Freitexte (die Prüfung weist unbekannte
+  Felder ab).
+- **Öffentliche Mindestverdichtung:** öffentlich nur Zeiträume ab einem Monat; Werte je Schule nur
+  als Gesamtwert bzw. je Stufe, nicht je Klasse und Fach; Gruppen mit weniger als 3 Schulen werden
+  bei Kreis-/Schulformauswertungen zusammengefasst ausgewiesen statt einzeln. Rohdaten nie
+  öffentlich.
+- Kontaktdaten der Betreiber nur in der Verwaltung; Löschung einer Instanz samt Kontakt möglich,
+  ihre Zahlen bleiben auf Wunsch anonym erhalten oder werden mitgelöscht.
+- Impressum und Datenschutzerklärung als Seiten mit Platzhaltertexten in `config.toml`;
+  öffentlicher Betrieb erst, wenn sie ausgefüllt sind (Startwarnung, solange leer).
+
+## Öffentliche Seiten
+
+- **Übersicht:** Ausfall gesamt und nach Kategorie im laufenden Halbjahr, getrennt nach
+  Erfassungsart; Hinweis „vorläufig“ bei `vp` bis Halbjahresende.
+- **Auswertungen:** nach Bundesland, Kreis, Schulform, Stufe, Fach, Monat.
+- **Wer macht mit?** Schulen mit freigeschalteten Instanzen (Name, Schulform, Kreis, Erfassungsart,
+  seit wann, Abdeckung in Tagen).
+- **Methodik:** wie gezählt wird, was nicht zählt, Grenzen der Schätzung.
+- Alle Auswertungen auch als JSON unter `/api/v2/auswertung/...` (gleiche Daten wie die Seiten).
+
+Kennzahlen:
+- `plan`/`manuell`: Ausfallquote = ausgefallene / gemeldete Soll-Stunden.
+- `vp`: bis Stundentafeln vorliegen keine Quote, sondern **Ausfallstunden je Klasse und
+  Schultag** (Bezug: abgedeckte Tage × Klassen im Verzeichnis); Oberstufe nur absolut.
+- `unklar` wird getrennt gezählt und nie als Ausfall.
+
+## Verwaltung
+
+Anmeldungen freigeben, sperren, löschen; je Instanz letzte Meldung, Abdeckung, Fehlerzähler;
+Widerspruchsliste; Backup herunterladen.
+
+## Umzug
+
+`tracker export <datei>` schreibt eine konsistente Kopie (SQLite-Backup-API) plus Konfiguration und
+Schlüssel in ein Archiv; `tracker import <datei>` stellt es auf dem neuen Server her. Tokens bleiben
+gültig, Instanzen ändern nur die Tracker-Adresse. Die Instanz-Seite trägt die Adresse als
+Einstellung, nicht fest im Code.
+
+## Dem Bauenden überlassen
+
+Gestaltung der Seiten (schlicht, ohne Fremdquellen, druckbar), Diagramme als serverseitiges SVG
+oder einfache Tabellen, genaue Grenzen der Anfragebegrenzung, Struktur der Templates.
+
+## Offen (nicht Teil des ersten Ausbaus)
+
+- Stundentafeln für Quoten aus `vp`.
+- Statischer Export (Ansatz B) für den öffentlichen Betrieb.
+- Senden auf Instanz-Seite (Anmeldung, Vorschau mit Zustimmung, Meldung v2 für `plan`).
