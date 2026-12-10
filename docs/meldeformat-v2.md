@@ -122,17 +122,20 @@ Antwort: `200 {"angenommen": <Tage>, "abgelehnt": [{"datum": …, "grund": …}]
 
 Ohne Stundenplan sieht die Instanz nur Klassen mit Abweichungen. Eine Klasse ohne jeden Ausfall
 (z. B. `10d`) tauchte nie auf, und der Tracker hielte die Stufe für kleiner, als sie ist; die
-geschätzte Quote wäre zu hoch. Deshalb:
+geschätzte Quote wäre zu hoch. Deshalb führt die Instanz ein Klassenverzeichnis je Schuljahr,
+**automatisch, ohne Bestätigung**:
 
-- Die Instanz führt ein Verzeichnis aller Klassen der Schule je Schuljahr.
-- Vorschlag: aus den bisher gesehenen Klassen; der Betreiber bestätigt es und ergänzt fehlende
-  Züge. Erst ein bestätigtes Verzeichnis darf gesendet werden.
-- Gesendet wird es als `"klassenverzeichnis": {"schuljahr": "2026/27", "bestaetigt": "2026-12-10",
-  "klassen": ["05a", "05b", …]}` in jeder `vp`-Nachricht.
-- Taucht im Vertretungsplan eine Klasse auf, die nicht im Verzeichnis steht, meldet die Instanz
-  das dem Betreiber und sendet erst nach erneuter Bestätigung.
-- Der Tracker rechnet eine Quote für `vp` nur mit bestätigtem Verzeichnis und weist das Datum der
-  Bestätigung aus.
+- Jede Klasse, die im Vertretungsplan auftaucht (auch in „Betroffene Klassen“), kommt dazu.
+- Lückenschluss: Taucht `08e` auf, werden `08a`–`08d` mit angelegt. Gilt nur für Namen der Form
+  Stufe + ein Buchstabe; andere Schemata (`R7`, `05/1`) werden nur so übernommen, wie sie
+  erscheinen.
+- Eine neu erkannte Klasse gilt rückwirkend für alle bereits gemeldeten Tage des Schuljahres als
+  „nichts ausgefallen“, denn der Plan der ganzen Schule wurde an diesen Tagen geprüft. Die Instanz
+  sendet diese Tage für die neue Klasse mit `[]` nach (Ausnahme von der 14-Tage-Grenze).
+- Gesendet wird `"klassenverzeichnis": {"schuljahr": "2026/27", "klassen": ["05a", "05b", …]}` in
+  jeder `vp`-Nachricht; es kann nur wachsen.
+- Der Tracker zeigt Quoten aus `vp` während des Halbjahres als **vorläufig** und erst nach dessen
+  Ende als belastbar, weil bis dahin praktisch jede Klasse einmal im Plan stand.
 - Oberstufe (Kurssystem, Stundenumfang je Schüler verschieden): bei `vp` nur absolute Stunden,
   keine Quote.
 
