@@ -1,0 +1,131 @@
+# Meldeformat v2 (Entwurf)
+
+Vereinbarung zwischen den lokalen Instanzen (Erfassung) und dem Tracker (zentrale Auswertung).
+Beide Seiten halten sich an genau dieses Dokument. Änderungen nur mit neuer Versionsnummer.
+
+Status: **Entwurf**, noch nicht umgesetzt. Grundlage ist der Klassen-Export `schema: 1` von
+[schulausfall](https://github.com/betterbitsbites/schulausfall) (`/k/<token>.json`).
+
+## Grundsätze
+
+1. **Nur Instanzen melden.** Keine Einträge von Hand direkt im Tracker. Wer kein Lanis, Untis oder
+   DSB hat, meldet über die manuelle Erfassung seiner Instanz (Erfassungsart `manuell`).
+2. **Nur Klassendaten.** Nie Schülernamen, Fehlzeiten, Lehrkräfte oder Kürzel, Räume, freie Texte
+   aus Vertretungsplan oder Schulkalender, keine schulinternen Kurscodes.
+3. **Wenige feste Kategorien.** Jede Datenquelle bildet ihre Bezeichnungen in der Instanz auf die
+   Liste unten ab. Was sich nicht sicher zuordnen lässt, wird `unklar` gemeldet, nicht geraten.
+4. **Abdeckung ist Pflicht.** Ein gemeldeter Tag bedeutet: An diesem Tag lagen Daten vor. Ein Tag
+   ohne Ausfälle wird mit leerer Liste gemeldet. Nicht gemeldete Tage gelten als unbekannt, nie als
+   „kein Ausfall“.
+
+## Erfassungsarten
+
+| `erfassung` | Quelle | Was gemeldet wird | Quote |
+|---|---|---|---|
+| `plan` | Stundenplan + Vertretungsplan (Lanis, WebUntis) | jede Soll-Stunde mit Status | exakt |
+| `vp` | nur Vertretungsplan (z. B. DSBmobile, ganze Schule) | nur Abweichungen | geschätzt über Stundentafel |
+| `manuell` | Eltern tragen Plan einmal und Ausfälle laufend ein | jede Soll-Stunde mit Status | exakt, getrennt ausgewiesen |
+
+Der Tracker weist `manuell` immer getrennt aus und kennzeichnet Quoten aus `vp` als Schätzung.
+
+## Kategorien je Stunde
+
+| `status` | Bedeutung | zählt als Ausfall |
+|---|---|---|
+| `stattgefunden` | Unterricht wie geplant (nur bei `plan`/`manuell`) | nein |
+| `vertretung` | Unterricht durch andere Lehrkraft; optional `fachfremd: true/false` | nein (Qualität getrennt) |
+| `betreuung` | Lehrkraft anwesend, kein Fachunterricht (Aufsicht, „Betreuung“) | ja |
+| `ausfall` | kein Unterricht, keine Lehrkraft (Entfall, EVA, früher Schluss, pädagogischer Tag) | ja |
+| `unklar` | Abweichung erkannt, Art nicht sicher zuordenbar | getrennt gezählt |
+
+Nicht gemeldet werden: Raumänderung, getauschte oder vorgezogene Stunden (fallen nicht aus),
+Ferien und bewegliche Ferientage, Schnee- und Hitzefrei. Pädagogische Tage und
+Fortbildungstage der Lehrkräfte zählen als `ausfall`.
+
+Zuordnung bekannter Bezeichnungen (Instanz pflegt die Tabelle, Unbekanntes → `unklar`):
+
+| Quelle meldet | → `status` |
+|---|---|
+| Entfall, Fällt aus, Freisetzung | `ausfall` |
+| Eigenverantwortliches Arbeiten, EVA, Aufgaben | `ausfall` |
+| Betreuung, Aufsicht, Mitbetreuung | `betreuung` |
+| Vertretung, Statt-Vertretung, Sondereinsatz | `vertretung` |
+| Raumänderung, Verlegung, Tausch, Vorziehung | nicht melden |
+
+`fachfremd` nur setzen, wenn die Quelle das Fach der Vertretung zeigt (Untis: neues Fach ≠ altes
+Fach). Sonst weglassen.
+
+## Fächer
+
+Kanonische Schlüssel statt Schulkürzel. Die Instanz bildet ab (`E`, `071E04` → `englisch`).
+
+`deutsch, englisch, franzoesisch, latein, spanisch, weitere_sprache, mathematik, physik, chemie,
+biologie, nawi, informatik, geschichte, erdkunde, politik_wirtschaft, religion, ethik, kunst,
+musik, darstellendes_spiel, sport, wahlpflicht, klassenlehrerstunde, foerderung, ag, sonstiges`
+
+Nicht zuordenbar → `sonstiges`. Der Originalcode wird nicht übertragen.
+
+## Schule und Klasse
+
+- `schule.kennung`: amtliche Schulnummer (Hessen: die Lanis-Schulkennung). Bundesland + Kennung
+  sind zusammen eindeutig.
+- `schule.bundesland`: ISO 3166-2, z. B. `DE-HE`.
+- `schule.kreis`: Amtlicher Gemeindeschlüssel des Kreises (5 Ziffern), z. B. `06611` für Kassel.
+- `schule.schulform`: `grundschule, hauptschule, realschule, gymnasium, gesamtschule,
+  oberschule, foerderschule, berufliche_schule, sonstige`.
+- `klasse.stufe`: Zahl 1–13. Oberstufe Hessen: E1/E2 = 11, Q1/Q2 = 12, Q3/Q4 = 13.
+- `klasse.name`: Bezeichnung der Schule (`07d`, `Q1`). Oberstufe wird als Jahrgang gemeldet.
+- `klasse.schuljahr`: `2026/27`.
+
+## Nachricht
+
+`POST /api/v2/meldung`, Header `Authorization: Bearer <instanz-token>`, JSON:
+
+```json
+{
+  "schema": 2,
+  "instanz": "3f2c…",
+  "erfassung": "plan",
+  "schule": {"kennung": "9999", "name": "Musterschule", "bundesland": "DE-HE",
+             "kreis": "06999", "schulform": "gymnasium"},
+  "klassen": [
+    {"name": "07d", "stufe": 7, "schuljahr": "2026/27",
+     "tage": [
+       {"datum": "2026-12-10", "stunden": [
+         {"stunde": 1, "fach": "englisch", "status": "stattgefunden"},
+         {"stunde": 2, "fach": "englisch", "status": "ausfall"},
+         {"stunde": 3, "fach": "mathematik", "status": "vertretung", "fachfremd": true}
+       ]},
+       {"datum": "2026-12-11", "stunden": []}
+     ]}
+  ]
+}
+```
+
+- Eine Nachricht darf mehrere Klassen einer Schule enthalten (`vp` meldet die ganze Schule).
+- Doppelstunden werden als zwei Stunden gemeldet.
+- Bei `vp` stehen in `stunden` nur Abweichungen; `[]` heißt „Plan geprüft, nichts ausgefallen“.
+- Jede Nachricht ersetzt die bisherigen Daten derselben Instanz für genau diese Klasse und
+  diese Tage (idempotent, Korrekturen durch erneutes Senden).
+- Rückwirkend höchstens 14 Tage; ältere Tage lehnt der Tracker ab.
+
+Antwort: `200 {"angenommen": <Tage>, "abgelehnt": [{"datum": …, "grund": …}]}`.
+
+## Mehrere Instanzen für dieselbe Klasse
+
+Der Tracker zählt jede Klasse und jeden Tag genau einmal. Melden mehrere Instanzen, gewinnt
+`plan` vor `manuell` vor `vp`, bei Gleichstand die zuletzt gesendete Meldung. Widersprüche
+werden protokolliert und fließen in eine Plausibilitätsprüfung der Instanzen ein.
+
+## Anmeldung einer Instanz
+
+Die Instanz registriert sich einmal beim Tracker und erhält ein Token. Der Betreiber gibt neue
+Instanzen frei (Missbrauchsschutz), bevor ihre Daten in öffentliche Auswertungen eingehen.
+
+## Offene Punkte
+
+- Stundentafeln je Bundesland/Schulform/Stufe für die Schätzung bei `vp` (Quelle, Pflege).
+- Kreis-Zuordnung: aus Schulverzeichnis des Landes ableiten statt Eingabe in der Instanz?
+- Zustimmung: Soll die Instanz vor dem ersten Senden ausdrücklich bestätigen, welche Daten
+  übertragen werden? (Vorschlag: ja, mit Vorschau der ersten Nachricht.)
+- Nutzungsbedingungen von DSBmobile/WebUntis prüfen, bevor die Instanz dort automatisch abruft.
