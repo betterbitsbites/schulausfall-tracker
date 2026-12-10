@@ -52,8 +52,13 @@ Zuordnung bekannter Bezeichnungen (Instanz pflegt die Tabelle, Unbekanntes → `
 | Vertretung, Statt-Vertretung, Sondereinsatz | `vertretung` |
 | Raumänderung, Verlegung, Tausch, Vorziehung | nicht melden |
 
-`fachfremd` nur setzen, wenn die Quelle das Fach der Vertretung zeigt (Untis: neues Fach ≠ altes
-Fach). Sonst weglassen.
+`fachfremd` nur bei `plan` und `manuell` setzen, und nur wenn das Fach der Vertretung sicher
+bekannt ist. Bei `vp` wird `fachfremd` nie gesendet: ohne Stundenplan ist das ausgefallene Fach
+nicht überprüfbar.
+
+`fach` ist immer das **geplante (ausgefallene) Fach**, nie das Fach der Vertretungslehrkraft.
+Jeder Parser muss für seine Quelle festlegen und mit einer Testseite belegen, welche Spalte das ist
+(Untis-HTML aus DSBmobile: zu prüfen, ob „Fach“ das alte oder neue Fach zeigt).
 
 ## Fächer
 
@@ -103,6 +108,8 @@ Nicht zuordenbar → `sonstiges`. Der Originalcode wird nicht übertragen.
 ```
 
 - Eine Nachricht darf mehrere Klassen einer Schule enthalten (`vp` meldet die ganze Schule).
+- Bei `vp` enthält jede Nachricht **alle Klassen der Schule** (siehe Klassenverzeichnis), auch
+  solche ohne Abweichung: deren Tage stehen mit `[]` drin.
 - Doppelstunden werden als zwei Stunden gemeldet.
 - Bei `vp` stehen in `stunden` nur Abweichungen; `[]` heißt „Plan geprüft, nichts ausgefallen“.
 - Jede Nachricht ersetzt die bisherigen Daten derselben Instanz für genau diese Klasse und
@@ -110,6 +117,24 @@ Nicht zuordenbar → `sonstiges`. Der Originalcode wird nicht übertragen.
 - Rückwirkend höchstens 14 Tage; ältere Tage lehnt der Tracker ab.
 
 Antwort: `200 {"angenommen": <Tage>, "abgelehnt": [{"datum": …, "grund": …}]}`.
+
+## Klassenverzeichnis (Pflicht bei `vp`)
+
+Ohne Stundenplan sieht die Instanz nur Klassen mit Abweichungen. Eine Klasse ohne jeden Ausfall
+(z. B. `10d`) tauchte nie auf, und der Tracker hielte die Stufe für kleiner, als sie ist; die
+geschätzte Quote wäre zu hoch. Deshalb:
+
+- Die Instanz führt ein Verzeichnis aller Klassen der Schule je Schuljahr.
+- Vorschlag: aus den bisher gesehenen Klassen; der Betreiber bestätigt es und ergänzt fehlende
+  Züge. Erst ein bestätigtes Verzeichnis darf gesendet werden.
+- Gesendet wird es als `"klassenverzeichnis": {"schuljahr": "2026/27", "bestaetigt": "2026-12-10",
+  "klassen": ["05a", "05b", …]}` in jeder `vp`-Nachricht.
+- Taucht im Vertretungsplan eine Klasse auf, die nicht im Verzeichnis steht, meldet die Instanz
+  das dem Betreiber und sendet erst nach erneuter Bestätigung.
+- Der Tracker rechnet eine Quote für `vp` nur mit bestätigtem Verzeichnis und weist das Datum der
+  Bestätigung aus.
+- Oberstufe (Kurssystem, Stundenumfang je Schüler verschieden): bei `vp` nur absolute Stunden,
+  keine Quote.
 
 ## Mehrere Instanzen für dieselbe Klasse
 
