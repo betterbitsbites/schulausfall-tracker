@@ -13,7 +13,7 @@
 <td class="zahl">{% if z.quote is not none %}{{ "%.1f"|format(z.quote * 100) }} %{% else %}–{% endif %}</td>
 <td class="zahl">{% if z.je_klasse_tag is not none %}{{ "%.2f"|format(z.je_klasse_tag) }}{% else %}–{% endif %}</td></tr>
 {% else %}
-<tr><td colspan="11">Noch keine Daten in diesem Zeitraum.</td></tr>
+<tr><td colspan="11">Keine Zahlen: Eine Zeile erscheint erst, wenn mindestens 3 Schulen dazu gemeldet haben (Datenschutz, siehe <a href="/methodik">Methodik</a>).</td></tr>
 {% endfor %}
 </tbody></table>
 {% endmacro %}

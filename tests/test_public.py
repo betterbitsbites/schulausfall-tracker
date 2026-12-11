@@ -92,3 +92,8 @@ def test_impressum_aus_config(tmp_path):
     c = create_app({"DATA_DIR": str(tmp_path), "TESTING": True}).test_client()
     assert "Musterverein e. V." in c.get("/impressum").get_data(as_text=True)
     assert "noch nicht hinterlegt" in c.get("/datenschutz").get_data(as_text=True)
+
+
+def test_leere_tabelle_nennt_mindestzahl(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "mindestens 3 Schulen" in html
