@@ -30,9 +30,12 @@ def _ausfaelle(conn, iid, bl, kennung, klasse, datum) -> set:
 
 
 def _widersprueche(conn, iid, bl, kennung, klasse, datum, jetzt) -> None:
+    """Nur zwischen vp-Meldungen: sie sehen denselben Plan der ganzen Schule. Meldungen aus dem
+    Stundenplan eines Kindes zeigen nur dessen Kurse; Unterschiede sind dort normal."""
     eigene = _ausfaelle(conn, iid, bl, kennung, klasse, datum)
     andere = conn.execute("select instanz_id from meldung_tag where bundesland=? and kennung=? "
-                          "and klasse=? and datum=? and instanz_id<>?", (bl, kennung, klasse, datum, iid))
+                          "and klasse=? and datum=? and instanz_id<>? and erfassung='vp'",
+                          (bl, kennung, klasse, datum, iid))
     for (oid,) in andere.fetchall():
         if _ausfaelle(conn, oid, bl, kennung, klasse, datum) == eigene:
             continue
@@ -74,7 +77,8 @@ def speichern(conn: sqlite3.Connection, instanz, meldung: dict, abgelehnt: list[
                     "insert into meldung_stunde values (?,?,?,?,?,?,?,?,?)",
                     [(*schluessel, st["stunde"], st["fach"], st["status"],
                       None if "fachfremd" not in st else int(st["fachfremd"])) for st in t["stunden"]])
-                _widersprueche(conn, iid, bl, kennung, k["name"], t["datum"], zeit)
+                if erfassung == "vp":
+                    _widersprueche(conn, iid, bl, kennung, k["name"], t["datum"], zeit)
                 angenommen += 1
         conn.execute("update instanz set zuletzt_gemeldet_am=? where id=?", (zeit, iid))
     return angenommen

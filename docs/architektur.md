@@ -70,13 +70,13 @@ Tabellen (Kern):
 - `klasse(schule, schuljahr, name, stufe)`; Klassenverzeichnis aus `vp`-Meldungen.
 - `meldung_tag(instanz, schule, klasse, datum, erfassung, empfangen_am)`: Abdeckung.
 - `meldung_stunde(… , stunde, fach, status, fachfremd)`.
-- `widerspruch(...)`: wenn zwei Instanzen für dieselbe Klasse und denselben Tag Verschiedenes melden.
+- `widerspruch(...)`: wenn zwei `vp`-Instanzen für dieselbe Klasse und denselben Tag verschiedene Ausfälle melden.
 - `protokoll`: nur Anfragen angemeldeter Instanzen mit Zeit, Pfad, Ergebnis, Größe; 90 Tage;
   **keine IP-Adressen**.
 
-Zählregel: je Klasse und Tag gilt eine Meldung, Rang `plan` > `manuell` > `vp`, bei Gleichstand
-die zuletzt empfangene (wie im Meldeformat). Ausgewertet wird beim Abruf per SQL, nicht vorab
-verdichtet; bei Bedarf später Cache.
+Zählregel: je Klasse und Tag werden die Meldungen aller Instanzen zusammengeführt (wie im
+Meldeformat); die Erfassungsart des Klassen-Tags ist die der ranghöchsten Meldung
+(`plan` > `manuell` > `vp`). Ausgewertet wird beim Abruf, nicht vorab verdichtet.
 
 ## Sicherheit
 
@@ -133,9 +133,9 @@ Kennzahlen:
   ihres Klassenverzeichnisses bis Stufe 10. Der Tracker rechnet das selbst, die Zahl stimmt also
   auch, wenn eine Meldung Klassen weglässt. Klassen-Tage, für die eine andere Erfassungsart gilt,
   zählen dort. Oberstufe nur absolut.
-- Parallele Kurse: Eine Klassenstunde gilt als ausgefallen, wenn alle Einträge ausgefallen sind
-  (Kategorie: ohne Ersatz vor Betreuung vor Vertretung), sonst als `teilweise`. Bei der Gruppe Fach
-  zählt jeder Eintrag einzeln.
+- Parallele Kurse: Fällt ein Teil der Stunde aus, gilt die Klassenstunde als ausgefallen
+  (Kategorie: ohne Ersatz vor Betreuung vor Vertretung); `teilweise` zählt diese Stunden zusätzlich
+  („davon teilweise“). Bei der Gruppe Fach gilt dieselbe Regel je Stunde und Fach.
 - `unklar` wird getrennt gezählt und nie als Ausfall.
 
 ## Verwaltung

@@ -19,37 +19,47 @@ def halbjahr(d: date) -> tuple[date, date]:
     return date(d.year, 2, 1), date(d.year, 7, 31)
 
 
-def gueltige_tage(conn: sqlite3.Connection, von: date, bis: date, nur_frei: bool = True) -> list[sqlite3.Row]:
-    """Je Schule, Klasse und Tag genau eine Meldung: höchster Rang, dann zuletzt empfangen."""
-    rang = "case t.erfassung " + " ".join(f"when '{e}' then {r}" for e, r in RANG.items()) + " end"
+def klassentage(conn: sqlite3.Connection, von: date, bis: date, nur_frei: bool = True) -> dict[tuple, dict]:
+    """Je Schule, Klasse und Tag ein Eintrag; die Meldungen aller Instanzen werden zusammengeführt.
+
+    Erfassungsart und Stufe kommen von der Meldung mit dem höchsten Rang (plan > manuell > vp)."""
     frei = "and i.status in ('frei', 'geloescht')" if nur_frei else ""
-    return conn.execute(f"""
-        select * from (
-          select t.instanz_id, t.bundesland, t.kennung, t.klasse, t.datum, t.erfassung, t.stufe,
-                 s.kreis, s.schulform,
-                 row_number() over (partition by t.bundesland, t.kennung, t.klasse, t.datum
-                                    order by {rang} desc, t.empfangen_am desc) as nr
-          from meldung_tag t join instanz i on i.id = t.instanz_id
-          join schule s on s.bundesland = t.bundesland and s.kennung = t.kennung
-          where t.datum between ? and ? {frei}
-        ) where nr = 1""", (von.isoformat(), bis.isoformat())).fetchall()
+    rows = conn.execute(f"""
+        select t.instanz_id, t.bundesland, t.kennung, t.klasse, t.datum, t.erfassung, t.stufe,
+               t.empfangen_am, s.kreis, s.schulform
+        from meldung_tag t join instanz i on i.id = t.instanz_id
+        join schule s on s.bundesland = t.bundesland and s.kennung = t.kennung
+        where t.datum between ? and ? {frei}""", (von.isoformat(), bis.isoformat())).fetchall()
+    out: dict[tuple, dict] = {}
+    for r in sorted(rows, key=lambda r: (RANG[r["erfassung"]], r["empfangen_am"]), reverse=True):
+        schluessel = (r["bundesland"], r["kennung"], r["klasse"], r["datum"])
+        if schluessel not in out:
+            out[schluessel] = {k: r[k] for k in ("bundesland", "kennung", "klasse", "datum", "erfassung",
+                                                 "stufe", "kreis", "schulform")}
+            out[schluessel]["instanzen"] = set()
+        out[schluessel]["instanzen"].add(r["instanz_id"])
+    return out
 
 
-def klassenstunden(eintraege) -> dict[int, str]:
-    """(stunde, status)-Einträge einer Klasse an einem Tag → ein Status je Stunde."""
+SCHWERE = ("ausfall", "ausfall_betreuung", "ausfall_vertretung")
+
+
+def klassenstunden(eintraege) -> dict[int, tuple[str, bool]]:
+    """(stunde, status)-Einträge einer Klasse an einem Tag → je Stunde (Status, nur teilweise).
+
+    Fällt ein Teil der Stunde aus (ein Kurs, eine Gruppe), gilt sie als ausgefallen; bei mehreren
+    Kategorien die schwerste. „nur teilweise“ markiert, dass andere Einträge stattfanden."""
     je_stunde: dict[int, list[str]] = defaultdict(list)
     for stunde, status in eintraege:
         je_stunde[stunde].append(status)
     out = {}
     for stunde, st in je_stunde.items():
-        if all(s in AUSFALL for s in st):
-            out[stunde] = next(k for k in ("ausfall", "ausfall_betreuung", "ausfall_vertretung") if k in st)
-        elif any(s in AUSFALL for s in st):
-            out[stunde] = "teilweise"
-        elif all(s == "stattgefunden" for s in st):
-            out[stunde] = "stattgefunden"
+        if any(s in AUSFALL for s in st):
+            out[stunde] = (next(k for k in SCHWERE if k in st), not all(s in AUSFALL for s in st))
+        elif "unklar" in st:
+            out[stunde] = ("unklar", False)
         else:
-            out[stunde] = "unklar" if all(s == "unklar" for s in st) else "teilweise"
+            out[stunde] = ("stattgefunden", False)
     return out
 
 
@@ -87,14 +97,14 @@ def _quoten(z: dict, vorlaeufig: bool) -> dict:
         z["soll"], z["quote"] = None, None
         z["vorlaeufig"] = vorlaeufig
     else:
-        z["soll"] = sum(z[k] for k in ZAEHLER if k != "unklar")
+        z["soll"] = z["stattgefunden"] + z["ausfall"] + z["ausfall_vertretung"] + z["ausfall_betreuung"]
         z["quote"] = round(z["ausfall_gesamt"] / z["soll"], 4) if z["soll"] else None
         z["vorlaeufig"] = False
     z["je_klasse_tag"] = round(z["ausfall_bezug"] / z["klassen_tage"], 4) if z["klassen_tage"] else None
     return z
 
 
-def _vp_klassen_tage(conn, von: date, bis: date, nur_frei: bool, gewinner: dict):
+def _vp_klassen_tage(conn, von: date, bis: date, nur_frei: bool, alle: dict):
     """Bezug für vp: jeder geprüfte Tag einer Schule × jede Klasse ihres Verzeichnisses (bis Stufe 10).
 
     Ein Tag gilt als geprüft, wenn eine vp-Meldung der Schule für ihn vorliegt. Klassen-Tage, die eine
@@ -106,8 +116,7 @@ def _vp_klassen_tage(conn, von: date, bis: date, nur_frei: bool, gewinner: dict)
         join schule s on s.bundesland = t.bundesland and s.kennung = t.kennung
         where t.erfassung = 'vp' and t.datum between ? and ? {frei}""",
                         (von.isoformat(), bis.isoformat())).fetchall()
-    anders = {(t["bundesland"], t["kennung"], t["klasse"], t["datum"])
-              for t in gewinner.values() if t["erfassung"] != "vp"}
+    anders = {k for k, t in alle.items() if t["erfassung"] != "vp"}
     verzeichnis: dict[tuple, list] = {}
     for tag in tage:
         sj = schuljahr(date.fromisoformat(tag["datum"]))
@@ -133,41 +142,48 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
         raise ValueError("unbekannter Filter")
     heute = heute or date.today()
     vorlaeufig = bis >= halbjahr(heute)[0]
-    tage = [t for t in gueltige_tage(conn, von, bis, nur_frei) if _passt(t, filter)]
-    gewinner = {(t["instanz_id"], t["bundesland"], t["kennung"], t["klasse"], t["datum"]): t for t in tage}
+    alle = klassentage(conn, von, bis, nur_frei)
+    tage = {k: t for k, t in alle.items() if _passt(t, filter)}
+    instanz_zu_tag = {(i, *k): k for k, t in tage.items() for i in t["instanzen"]}
     eintraege: dict[tuple, list] = defaultdict(list)
-    if gewinner:
+    if tage:
         rows = conn.execute("select instanz_id, bundesland, kennung, klasse, datum, stunde, fach, status "
                             "from meldung_stunde where datum between ? and ?",
                             (von.isoformat(), bis.isoformat()))
         for r in rows:
-            schluessel = tuple(r)[:5]
-            if schluessel in gewinner:
-                eintraege[schluessel].append((r["stunde"], r["fach"], r["status"]))
+            k = instanz_zu_tag.get(tuple(r)[:5])
+            if k is not None:
+                eintraege[k].append((r["stunde"], r["fach"], r["status"]))
     acc: dict[tuple, dict] = defaultdict(_neu)
     gesamt_je_erfassung: dict[str, int] = defaultdict(int)
-    for schluessel, t in gewinner.items():
+
+    def zaehle(a, stunden: dict, im_bezug: bool) -> None:
+        for status, teilweise in stunden.values():
+            a[status] += 1
+            a["teilweise"] += teilweise
+            if status in AUSFALL and im_bezug:
+                a["ausfall_bezug"] += 1
+
+    for k, t in tage.items():
         e = t["erfassung"]
         im_bezug = e != "vp" or t["stufe"] is None or t["stufe"] <= 10
-        if im_bezug and e != "vp":
+        if e != "vp":
             gesamt_je_erfassung[e] += 1
         if gruppe == "fach":
-            for _stunde, fach, status in eintraege[schluessel]:
+            je_fach: dict[str, list] = defaultdict(list)
+            for stunde, fach, status in eintraege[k]:
+                je_fach[fach].append((stunde, status))
+            for fach, liste in je_fach.items():
                 a = acc[(fach, e)]
                 a["schulen"].add((t["bundesland"], t["kennung"]))
-                a[status] += 1
-                if status in AUSFALL and im_bezug:
-                    a["ausfall_bezug"] += 1
+                zaehle(a, klassenstunden(liste), im_bezug)
             continue
         a = acc[(_gruppenwert(t, gruppe), e)]
         a["schulen"].add((t["bundesland"], t["kennung"]))
-        if im_bezug and e != "vp":
+        if e != "vp":
             a["klassen_tage"] += 1
-        for status in klassenstunden((s, st) for s, _f, st in eintraege[schluessel]).values():
-            a[status] += 1
-            if status in AUSFALL and im_bezug:
-                a["ausfall_bezug"] += 1
-    for pseudo in _vp_klassen_tage(conn, von, bis, nur_frei, gewinner):
+        zaehle(a, klassenstunden((s, st) for s, _f, st in eintraege[k]), im_bezug)
+    for pseudo in _vp_klassen_tage(conn, von, bis, nur_frei, alle):
         if not _passt(pseudo, filter):
             continue
         gesamt_je_erfassung["vp"] += 1

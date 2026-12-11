@@ -112,18 +112,20 @@ def test_widerspruch_bei_abweichenden_ausfaellen(client, conn_app):
     tok_a, a = _anmelden(client)
     tok_b, b = _anmelden(client)
     tok_c, c = _anmelden(client)
-    senden(client, tok_a, meldung(a))
-    senden(client, tok_b, meldung(b, tage=[{"datum": D1, "stunden": [
-        {"stunde": 2, "fach": "englisch", "status": "ausfall"}]}], erfassung="vp",
-        klassenverzeichnis={"schuljahr": schuljahr(HEUTE), "klassen": ["07d"]}))
+    kv = {"schuljahr": schuljahr(HEUTE), "klassen": ["07d"]}
+
+    def vp(stunde):
+        return [{"datum": D1, "stunden": [{"stunde": stunde, "fach": "englisch", "status": "ausfall"}]}]
+    senden(client, tok_a, meldung(a))  # plan: Ausschnitt eines Kindes, nie Widerspruch
+    senden(client, tok_b, meldung(b, tage=vp(3), erfassung="vp", klassenverzeichnis=kv))
     assert conn_app.execute("select count(*) from widerspruch").fetchone()[0] == 0
-    senden(client, tok_c, meldung(c, tage=[{"datum": D1, "stunden": [
-        {"stunde": 3, "fach": "englisch", "status": "ausfall"}]}]))
+    senden(client, tok_c, meldung(c, tage=vp(3), erfassung="vp", klassenverzeichnis=kv))
+    assert conn_app.execute("select count(*) from widerspruch").fetchone()[0] == 0
+    senden(client, tok_c, meldung(c, tage=vp(4), erfassung="vp", klassenverzeichnis=kv))
     rows = conn_app.execute("select instanz_a, instanz_b from widerspruch").fetchall()
-    assert {tuple(sorted(r)) for r in rows} == {tuple(sorted((a, c))), tuple(sorted((b, c)))}
-    senden(client, tok_c, meldung(c, tage=[{"datum": D1, "stunden": [
-        {"stunde": 4, "fach": "englisch", "status": "ausfall"}]}]))
-    assert conn_app.execute("select count(*) from widerspruch").fetchone()[0] == 2
+    assert [tuple(r) for r in rows] == [tuple(sorted((b, c)))]
+    senden(client, tok_c, meldung(c, tage=vp(5), erfassung="vp", klassenverzeichnis=kv))
+    assert conn_app.execute("select count(*) from widerspruch").fetchone()[0] == 1
 
 
 def test_zu_grosse_anfrage_413(client_mit_instanz):

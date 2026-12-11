@@ -1,7 +1,7 @@
 {% macro tabelle(zeilen, kopf="Gruppe", namen={}) %}
 <table>
 <thead><tr><th>{{ kopf }}</th><th>Erfassung</th><th class="zahl">Schulen</th><th class="zahl">Klassen-Tage</th>
-<th class="zahl">Ausfall gesamt</th><th class="zahl">ohne Ersatz</th><th class="zahl">Vertretung</th><th class="zahl">Betreuung</th>
+<th class="zahl">Ausfall gesamt</th><th class="zahl">ohne Ersatz</th><th class="zahl">Vertretung</th><th class="zahl">Betreuung</th><th class="zahl">davon teilweise</th>
 <th class="zahl">Quote</th><th class="zahl">je Klasse und Tag</th></tr></thead>
 <tbody>
 {% for z in zeilen %}
@@ -9,11 +9,11 @@
 <td>{{ z.erfassung }}{% if z.vorlaeufig %} <small>(vorläufig)</small>{% endif %}</td>
 <td class="zahl">{{ z.schulen }}</td><td class="zahl">{{ z.klassen_tage }}</td>
 <td class="zahl">{{ z.ausfall_gesamt }}</td><td class="zahl">{{ z.ausfall }}</td>
-<td class="zahl">{{ z.ausfall_vertretung }}</td><td class="zahl">{{ z.ausfall_betreuung }}</td>
+<td class="zahl">{{ z.ausfall_vertretung }}</td><td class="zahl">{{ z.ausfall_betreuung }}</td><td class="zahl">{{ z.teilweise }}</td>
 <td class="zahl">{% if z.quote is not none %}{{ "%.1f"|format(z.quote * 100) }} %{% else %}–{% endif %}</td>
 <td class="zahl">{% if z.je_klasse_tag is not none %}{{ "%.2f"|format(z.je_klasse_tag) }}{% else %}–{% endif %}</td></tr>
 {% else %}
-<tr><td colspan="10">Noch keine Daten in diesem Zeitraum.</td></tr>
+<tr><td colspan="11">Noch keine Daten in diesem Zeitraum.</td></tr>
 {% endfor %}
 </tbody></table>
 {% endmacro %}

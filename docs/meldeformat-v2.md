@@ -67,9 +67,11 @@ ist immer der durchgestrichene bzw. einzige Wert. Rote Schrift markiert nur Änd
 letzten Planversion und hat keine Bedeutung für die Kategorie).
 
 Parallele Kurse: Eine Klasse kann in derselben Stunde mehrere Zeilen haben (z. B. `REV` und `ETHI`
-in getrennten Gruppen). Jede Zeile wird als eigener Eintrag mit ihrem Fach gemeldet; der Tracker
-zählt eine Klassenstunde als ausgefallen, wenn alle ihre gemeldeten Einträge dieser Stunde
-ausgefallen sind, sonst als teilweise.
+in getrennten Gruppen). Jede Zeile wird als eigener Eintrag mit ihrem Fach gemeldet. Fällt ein Teil
+der Stunde aus (ein Kurs, eine Konfession, eine Bili-Gruppe), zählt die Klassenstunde als
+ausgefallen, egal wie viele Schülerinnen und Schüler betroffen sind; bei mehreren Kategorien die
+schwerste (`ausfall` vor `ausfall_betreuung` vor `ausfall_vertretung`). Der Tracker führt diese
+Stunden zusätzlich als „davon teilweise“. Gleiche Einträge (Stunde und Fach) zählen einmal.
 
 ## Fächer
 
@@ -156,9 +158,14 @@ geschätzte Quote wäre zu hoch. Deshalb führt die Instanz ein Klassenverzeichn
 
 ## Mehrere Instanzen für dieselbe Klasse
 
-Der Tracker zählt jede Klasse und jeden Tag genau einmal. Melden mehrere Instanzen, gewinnt
-`plan` vor `manuell` vor `vp`, bei Gleichstand die zuletzt gesendete Meldung. Widersprüche
-werden protokolliert und fließen in eine Plausibilitätsprüfung der Instanzen ein.
+Eine Instanz mit `plan` oder `manuell` sieht nur den Stundenplan eines Kindes, also nur dessen Kurse
+(Konfession, Sprache, Wahlpflicht, Bili). Der Tracker führt deshalb die Meldungen aller Instanzen
+für eine Klasse und einen Tag zusammen: Er zählt jede Klasse und jeden Tag einmal, die Stunden aus
+allen Meldungen nach der Regel oben (ein Ausfall in irgendeiner Meldung → Stunde ausgefallen). Die
+Erfassungsart des Klassen-Tags ist die der ranghöchsten Meldung (`plan` vor `manuell` vor `vp`).
+
+Widersprüche werden nur zwischen `vp`-Meldungen protokolliert (sie sehen denselben Plan der ganzen
+Schule) und fließen in eine Plausibilitätsprüfung der Instanzen ein.
 
 ## Anmeldung einer Instanz
 
