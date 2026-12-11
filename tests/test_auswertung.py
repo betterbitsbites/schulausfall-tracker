@@ -186,19 +186,6 @@ def test_unbekannte_gruppe_oder_filter():
         aw.kennzahlen(None, VON, BIS, filter={"lehrer": "x"})
 
 
-def test_zusammenfassen_unter_drei_schulen():
-    def z(g, schulen, aus, soll):
-        ids = {f"{g}{n}" for n in range(schulen)}
-        return {"gruppe": g, "erfassung": "plan", "schulen": schulen, "_schulen": ids, "klassen_tage": 10, "soll": soll,
-                "stattgefunden": soll - aus, "ausfall": aus, "ausfall_vertretung": 0, "ausfall_betreuung": 0,
-                "teilweise": 0, "unklar": 0, "ausfall_gesamt": aus, "ausfall_bezug": aus,
-                "quote": aus / soll, "je_klasse_tag": aus / 10, "vorlaeufig": False}
-    out = aw.zusammenfassen([z("A", 5, 1, 10), z("B", 1, 2, 10), z("C", 2, 4, 10)])
-    assert [r["gruppe"] for r in out] == ["A", "weitere"]
-    w = out[1]
-    assert (w["schulen"], w["ausfall_gesamt"], w["soll"], w["quote"], w["je_klasse_tag"]) == (3, 6, 20, 0.3, 0.3)
-
-
 def test_teilnehmer_nur_freie(conn):
     i = schule(conn)
     schule(conn, "8888", frei=False)

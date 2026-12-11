@@ -8,7 +8,6 @@ from .schema import AUSFALL, RANG, schuljahr
 GRUPPEN = ("gesamt", "bundesland", "kreis", "schulform", "stufe", "fach", "monat", "schule")
 FILTER = ("bundesland", "kreis", "schulform", "stufe", "schule")
 ZAEHLER = ("stattgefunden", "ausfall", "ausfall_vertretung", "ausfall_betreuung", "teilweise", "unklar")
-MINDESTENS_SCHULEN = 3
 
 
 def halbjahr(d: date) -> tuple[date, date]:
@@ -196,25 +195,6 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
             a["klassen_tage"] = gesamt_je_erfassung[e]
     zeilen = [_abschluss(g, e, a, vorlaeufig) for (g, e), a in acc.items()]
     return sorted(zeilen, key=lambda z: (str(z["gruppe"]), z["erfassung"]))
-
-
-def zusammenfassen(zeilen: list[dict], mindestens: int = MINDESTENS_SCHULEN) -> list[dict]:
-    """Gruppen mit zu wenigen Schulen je Erfassungsart zu „weitere“ zusammenlegen.
-
-    „weitere“ erscheint nur, wenn es mindestens zwei Gruppen und `mindestens` verschiedene Schulen
-    umfasst; sonst fällt der Rest weg (er wäre der Wert einzelner Schulen)."""
-    out, rest = [], defaultdict(list)
-    for z in zeilen:
-        (out if z["schulen"] >= mindestens else rest[z["erfassung"]]).append(z)
-    for e, gruppe in rest.items():
-        schulen = set().union(*(z["_schulen"] for z in gruppe))
-        if len(gruppe) < 2 or len(schulen) < mindestens:
-            continue
-        summe = {"gruppe": "weitere", "erfassung": e, "schulen": len(schulen), "_schulen": schulen}
-        for k in ("klassen_tage", "ausfall_gesamt", "ausfall_bezug", *ZAEHLER):
-            summe[k] = sum(z[k] for z in gruppe)
-        out.append(_quoten(summe, any(z["vorlaeufig"] for z in gruppe)))
-    return out
 
 
 def oeffentlich(zeilen: list[dict]) -> list[dict]:

@@ -41,10 +41,11 @@ def test_html_auswertung_stufe(client_mit_daten):
     assert r.status_code == 200 and "<table" in r.get_data(as_text=True)
 
 
-def test_kleine_gruppen_werden_zusammengefasst(client_mit_daten):
-    # zwei Schulen: weder einzeln noch als „weitere“ sichtbar
-    assert client_mit_daten.get("/api/v2/auswertung/kreis").get_json()["zeilen"] == []
-    assert client_mit_daten.get("/api/v2/auswertung/fach").get_json()["zeilen"] == []
+def test_einzelne_schulen_sichtbar(client_mit_daten):
+    assert client_mit_daten.get("/api/v2/auswertung/kreis").get_json()["zeilen"] != []
+    fach = client_mit_daten.get("/api/v2/auswertung/fach?schule=DE-HE/9999").get_json()
+    assert [z["gruppe"] for z in fach["zeilen"]] == ["englisch"]
+    assert client_mit_daten.get("/auswertung/fach?kreis=06999&stufe=7").status_code == 200
 
 
 def test_schule_als_name(client_mit_daten):
@@ -53,9 +54,9 @@ def test_schule_als_name(client_mit_daten):
 
 
 @pytest.mark.parametrize("url", [
-    "/auswertung/fach?schule=DE-HE/9999", "/auswertung/klasse",
+    "/auswertung/klasse",
     "/auswertung/stufe?von=2026-12-01&bis=2026-12-02", "/auswertung/gesamt?monat=2026-13",
-    "/auswertung/gesamt?stufe=x", "/auswertung/gesamt?lehrer=x", "/api/v2/auswertung/schulform?schule=DE-HE/9999",
+    "/auswertung/gesamt?stufe=x", "/auswertung/gesamt?lehrer=x",
     "/auswertung/gesamt?halbjahr=2026-3"])
 def test_unerlaubte_auswertungen_400(client, url):
     assert client.get(url).status_code == 400

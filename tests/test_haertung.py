@@ -27,29 +27,6 @@ def test_wartende_instanz_aendert_schuldaten_nicht(client, conn_app):
     assert conn_app.execute("select name from schule").fetchone()[0] == "Anders"
 
 
-# 2: „weitere“ nur, wenn sie selbst mindestens 3 verschiedene Schulen und 2 Gruppen umfasst
-def test_weitere_mit_einer_schule_wird_unterdrueckt(conn):
-    ids = [schule(conn, k) for k in ("1111", "2222", "3333")]
-    for i in ids:
-        melde(conn, i, "plan", "07a", "2026-12-10", [(1, "englisch", "ausfall")])
-    melde(conn, ids[0], "plan", "07a", "2026-12-11", [(1, "latein", "ausfall")])
-    melde(conn, ids[0], "plan", "07a", "2026-12-14", [(1, "kunst", "ausfall")])
-    z = aw.zusammenfassen(aw.kennzahlen(conn, date(2026, 12, 1), date(2026, 12, 31), "fach",
-                                        heute=date(2027, 3, 1)))
-    assert [r["gruppe"] for r in z] == ["englisch"]
-
-
-def test_weitere_zaehlt_verschiedene_schulen(conn):
-    ids = [schule(conn, k) for k in ("1111", "2222", "3333")]
-    for i in ids:
-        melde(conn, i, "plan", "07a", "2026-12-10", [(1, "latein", "ausfall"), (2, "kunst", "ausfall")])
-    for i in ids[:2]:
-        melde(conn, i, "plan", "07a", "2026-12-11", [(1, "musik", "ausfall"), (2, "sport", "ausfall")])
-    z = {r["gruppe"]: r for r in aw.zusammenfassen(aw.kennzahlen(
-        conn, date(2026, 12, 1), date(2026, 12, 31), "fach", heute=date(2027, 3, 1)))}
-    assert "weitere" not in z  # musik+sport: nur 2 verschiedene Schulen
-
-
 def test_oeffentliches_json_ohne_interne_felder(client):
     d = client.get("/api/v2/auswertung/gesamt").get_json()
     assert all(not k.startswith("_") for z in d["zeilen"] for k in z)
@@ -107,13 +84,6 @@ def test_datum_als_liste_400(client_mit_instanz):
 
 
 # 6: Fach nur ohne Filter oder mit Bundesland
-def test_fach_mit_feinem_filter_400(client):
-    assert client.get("/auswertung/fach?kreis=06999").status_code == 400
-    assert client.get("/auswertung/fach?schulform=gymnasium").status_code == 400
-    assert client.get("/auswertung/fach?stufe=7").status_code == 400
-    assert client.get("/auswertung/fach?bundesland=DE-HE").status_code == 200
-
-
 # 7: Weitergeleitete Kopfzeilen nur von eingetragenen Proxy-Quellen
 def _proxy_app(tmp_path, quellen):
     (tmp_path / "config.toml").write_text(f"trusted_proxies = 1\nproxy_quellen = {quellen}\n")

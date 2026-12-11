@@ -10,9 +10,6 @@ from .db import get_db
 
 bp = Blueprint("public", __name__)
 
-ZUSAMMENFASSEN = ("kreis", "schulform", "fach")
-MIT_SCHULE = ("gesamt", "stufe", "monat")
-FACH_FILTER = ("bundesland",)
 CACHE_SEKUNDEN = 300
 _MONAT = re.compile(r"(\d{4})-(\d{2})")
 _HALBJAHR = re.compile(r"(\d{4})-([12])")
@@ -40,11 +37,7 @@ def zeitraum(args, heute: date) -> tuple[date, date]:
 
 
 def erlaubt(gruppe: str, filter: dict) -> bool:
-    if gruppe not in aw.GRUPPEN:
-        return False
-    if gruppe == "fach" and set(filter) - set(FACH_FILTER):
-        return False
-    return "schule" not in filter or gruppe in MIT_SCHULE
+    return gruppe in aw.GRUPPEN
 
 
 def _abfrage(gruppe: str):
@@ -64,8 +57,6 @@ def _abfrage(gruppe: str):
     if treffer and treffer[0] > time.monotonic():
         return von, bis, filter, treffer[1]
     zeilen = aw.kennzahlen(get_db(), von, bis, gruppe, filter)
-    if gruppe in ZUSAMMENFASSEN:
-        zeilen = aw.zusammenfassen(zeilen)
     zeilen = aw.oeffentlich(zeilen)
     if len(cache) > 1000:
         cache.clear()

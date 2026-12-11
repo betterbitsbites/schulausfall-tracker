@@ -8,5 +8,5 @@
 <form method="get"><label>Monat <input name="monat" placeholder="JJJJ-MM" size="8" required pattern="\d{4}-\d{2}"></label> <button>Anzeigen</button></form>
 <form method="get"><label>Halbjahr <input name="halbjahr" placeholder="JJJJ-1" size="7" required pattern="\d{4}-[12]"></label> <button>Anzeigen</button></form>
 {{ tabelle(zeilen, gruppen[gruppe], namen) }}
-<p>{% if gruppe in ("kreis", "schulform", "fach") %}Gruppen mit weniger als 3 Schulen sind unter „weitere“ zusammengefasst (nur wenn auch das mindestens 3 Schulen sind). {% endif %} <a href="/api/v2/auswertung/{{ gruppe }}">Als JSON</a></p>
+<p><a href="/api/v2/auswertung/{{ gruppe }}">Als JSON</a></p>
 {% endblock %}

@@ -71,9 +71,8 @@ In `/var/lib/schulausfall-tracker/config.toml` (Beispiel: [install/config.toml.b
 - Port 8090 dann nicht zusätzlich direkt ins Internet freigeben.
 - `admin_netze` so lassen oder einschränken; `/admin` nicht ins Internet freigeben.
 
-Öffentlich gibt es nur Monate und Halbjahre, je Schule nur Gesamtwerte, je Stufe oder Monat; Fächer
-nur gesamt oder je Bundesland. Kreise, Schulformen und Fächer mit weniger als 3 Schulen werden
-zusammengefasst oder entfallen.
+Öffentlich gibt es nur Monate und Halbjahre, auch je Schule, Stufe und Fach, aber nie einzelne
+Klassen, Tage oder Stunden.
 
 ## Entwicklung
 

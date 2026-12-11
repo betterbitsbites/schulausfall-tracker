@@ -105,11 +105,9 @@ Meldeformat); die Erfassungsart des Klassen-Tags ist die der ranghöchsten Meldu
   und Kategorien. Keine Lehrkräfte, Kürzel, Räume oder Freitexte (die Prüfung weist unbekannte
   Felder ab).
 - **Öffentliche Mindestverdichtung:** öffentlich nur ganze Monate (`?monat=JJJJ-MM`) oder Halbjahre
-  (`?halbjahr=JJJJ-1|2`, JJJJ = Beginn des Schuljahres); mit Schulfilter nur Gesamt, Stufe oder
-  Monat, nie Klasse oder Fach; Fächer nur ohne Filter oder je Bundesland (sonst ließen sich
-  Werte einzelner Schulen durch Differenzbildung ermitteln); bei Kreis, Schulform und Fach werden
-  Gruppen mit weniger als 3 Schulen als „weitere“ zusammengefasst, und „weitere“ erscheint nur mit
-  mindestens 3 verschiedenen Schulen. Auswertungen werden 5 Minuten zwischengespeichert.
+  (`?halbjahr=JJJJ-1|2`, JJJJ = Beginn des Schuljahres); alle Gruppen und Filter (auch Schule
+  und Fach) sind kombinierbar, Werte einzelner Schulen sind also öffentlich; nie einzelne Klassen,
+  Tage oder Stunden. Auswertungen werden 5 Minuten zwischengespeichert.
   Rohdaten nie öffentlich.
 - Kontaktdaten der Betreiber nur in der Verwaltung; Löschung einer Instanz samt Kontakt möglich,
   ihre Zahlen bleiben auf Wunsch anonym erhalten oder werden mitgelöscht.
