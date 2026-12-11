@@ -1,0 +1,183 @@
+from datetime import date
+
+import pytest
+
+from tracker import auswertung as aw
+from tracker.instanzen import anmelden, setze_status
+
+from .conftest import SCHULE
+
+VON, BIS, HEUTE = date(2026, 12, 1), date(2026, 12, 31), date(2027, 3, 1)
+
+
+def schule(conn, kennung="9999", kreis="06999", schulform="gymnasium", frei=True):
+    iid, _ = anmelden(conn, {**SCHULE, "kennung": kennung, "kreis": kreis, "schulform": schulform}, "")
+    if frei:
+        setze_status(conn, iid, "frei")
+    return iid
+
+
+def melde(conn, iid, erfassung, klasse, datum, stunden, empfangen="2026-12-20T10:00:00", stufe=7):
+    bl, kennung = conn.execute("select bundesland, kennung from instanz where id=?", (iid,)).fetchone()
+    with conn:
+        conn.execute("insert into meldung_tag values (?,?,?,?,?,?,?,?)",
+                     (iid, bl, kennung, klasse, datum, erfassung, stufe, empfangen))
+        conn.executemany("insert into meldung_stunde values (?,?,?,?,?,?,?,?,?)",
+                         [(iid, bl, kennung, klasse, datum, s, f, st, None) for s, f, st in stunden])
+
+
+def eine(zeilen, erfassung):
+    z = [r for r in zeilen if r["erfassung"] == erfassung]
+    assert len(z) == 1
+    return z[0]
+
+
+def test_rang_plan_schlaegt_vp(conn):
+    p, v = schule(conn), schule(conn)
+    melde(conn, v, "vp", "07d", "2026-12-10", [(1, "englisch", "ausfall"), (2, "englisch", "ausfall")],
+          empfangen="2026-12-21T00:00:00")
+    melde(conn, p, "plan", "07d", "2026-12-10", [(1, "englisch", "ausfall"), (2, "englisch", "stattgefunden")])
+    zeilen = aw.kennzahlen(conn, VON, BIS, heute=HEUTE)
+    assert [r["erfassung"] for r in zeilen] == ["plan"]
+    assert zeilen[0]["ausfall_gesamt"] == 1
+
+
+def test_gleichstand_juengste_gewinnt(conn):
+    a, b = schule(conn), schule(conn)
+    melde(conn, a, "plan", "07d", "2026-12-10", [(1, "englisch", "ausfall")], empfangen="2026-12-20T09:00:00")
+    melde(conn, b, "plan", "07d", "2026-12-10", [(1, "englisch", "stattgefunden")], empfangen="2026-12-20T10:00:00")
+    assert eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "plan")["ausfall_gesamt"] == 0
+
+
+def test_wartende_instanz_zaehlt_nicht(conn):
+    w = schule(conn, frei=False)
+    melde(conn, w, "plan", "07d", "2026-12-10", [(1, "englisch", "ausfall")])
+    assert aw.kennzahlen(conn, VON, BIS, heute=HEUTE) == []
+    assert aw.kennzahlen(conn, VON, BIS, nur_frei=False, heute=HEUTE)[0]["ausfall"] == 1
+
+
+def test_zeitraum_wird_beachtet(conn):
+    i = schule(conn)
+    melde(conn, i, "plan", "07d", "2026-11-30", [(1, "englisch", "ausfall")])
+    assert aw.kennzahlen(conn, VON, BIS, heute=HEUTE) == []
+
+
+def test_quote_plan(conn):
+    i = schule(conn)
+    melde(conn, i, "plan", "07d", "2026-12-10", [
+        (1, "englisch", "stattgefunden"), (2, "englisch", "stattgefunden"), (3, "mathematik", "ausfall"),
+        (4, "mathematik", "ausfall_vertretung"), (5, "sport", "stattgefunden"), (6, "sport", "unklar")])
+    r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "plan")
+    assert (r["soll"], r["ausfall_gesamt"], r["unklar"], r["quote"]) == (5, 2, 1, 0.4)
+    assert (r["ausfall"], r["ausfall_vertretung"], r["stattgefunden"]) == (1, 1, 3)
+    assert r["klassen_tage"] == 1 and r["schulen"] == 1 and r["vorlaeufig"] is False
+    assert r["je_klasse_tag"] == 2.0
+
+
+def test_parallelkurse_teilweise_und_alle_aus(conn):
+    i = schule(conn)
+    melde(conn, i, "plan", "07d", "2026-12-10", [
+        (3, "religion", "ausfall"), (3, "ethik", "stattgefunden"),
+        (4, "religion", "ausfall_vertretung"), (4, "ethik", "ausfall_betreuung")])
+    r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "plan")
+    assert r["teilweise"] == 1 and r["ausfall_betreuung"] == 1 and r["ausfall_gesamt"] == 1
+    assert r["soll"] == 2
+
+
+def test_klassenstunden_regeln():
+    assert aw.klassenstunden([(1, "ausfall"), (1, "ausfall_betreuung")]) == {1: "ausfall"}
+    assert aw.klassenstunden([(1, "ausfall_vertretung"), (1, "ausfall_betreuung")]) == {1: "ausfall_betreuung"}
+    assert aw.klassenstunden([(1, "ausfall"), (1, "unklar")]) == {1: "teilweise"}
+    assert aw.klassenstunden([(1, "unklar"), (2, "stattgefunden")]) == {1: "unklar", 2: "stattgefunden"}
+
+
+def test_vp_je_klasse_tag(conn):
+    i = schule(conn)
+    for k in ("07a", "07b", "07c", "07d"):
+        for d in ("2026-12-10", "2026-12-11"):
+            melde(conn, i, "vp", k, d, [])
+    melde_extra = [(1, "englisch", "ausfall"), (2, "englisch", "ausfall"), (3, "sport", "ausfall_betreuung")]
+    conn.execute("delete from meldung_tag where klasse='07a' and datum='2026-12-10'")
+    melde(conn, i, "vp", "07a", "2026-12-10", melde_extra + [(4, "kunst", "ausfall_vertretung")])
+    r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "vp")
+    assert r["soll"] is None and r["quote"] is None
+    assert r["klassen_tage"] == 8 and r["ausfall_gesamt"] == 4 and r["je_klasse_tag"] == 0.5
+
+
+def test_vp_oberstufe_nur_absolut(conn):
+    i = schule(conn)
+    melde(conn, i, "vp", "07a", "2026-12-10", [(1, "englisch", "ausfall")])
+    melde(conn, i, "vp", "Q1", "2026-12-10", [(1, "englisch", "ausfall"), (2, "physik", "ausfall")], stufe=12)
+    r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "vp")
+    assert r["ausfall_gesamt"] == 3 and r["klassen_tage"] == 1 and r["je_klasse_tag"] == 1.0
+
+
+def test_vorlaeufig_im_laufenden_halbjahr(conn):
+    i = schule(conn)
+    melde(conn, i, "vp", "07a", "2026-12-10", [(1, "englisch", "ausfall")])
+    assert eine(aw.kennzahlen(conn, VON, BIS, heute=date(2026, 12, 20)), "vp")["vorlaeufig"] is True
+    assert eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "vp")["vorlaeufig"] is False
+
+
+def test_gruppe_fach_zaehlt_eintraege(conn):
+    i = schule(conn)
+    melde(conn, i, "plan", "07d", "2026-12-10", [
+        (3, "religion", "ausfall"), (3, "ethik", "stattgefunden"), (4, "englisch", "ausfall")])
+    z = {r["gruppe"]: r for r in aw.kennzahlen(conn, VON, BIS, gruppe="fach", heute=HEUTE)}
+    assert z["religion"]["ausfall"] == 1 and z["religion"]["soll"] == 1
+    assert z["ethik"]["stattgefunden"] == 1 and z["ethik"]["quote"] == 0
+    assert z["englisch"]["quote"] == 1.0
+
+
+def test_gruppen_monat_stufe_schule_und_filter(conn):
+    a = schule(conn, "1111", kreis="06611", schulform="realschule")
+    b = schule(conn, "2222")
+    melde(conn, a, "plan", "05a", "2026-12-10", [(1, "englisch", "ausfall")], stufe=5)
+    melde(conn, b, "plan", "07d", "2027-01-11", [(1, "englisch", "ausfall")])
+    von, bis = date(2026, 8, 1), date(2027, 1, 31)
+    assert {r["gruppe"] for r in aw.kennzahlen(conn, von, bis, "monat", heute=HEUTE)} == {"2026-12", "2027-01"}
+    assert {r["gruppe"] for r in aw.kennzahlen(conn, von, bis, "stufe", heute=HEUTE)} == {5, 7}
+    assert {r["gruppe"] for r in aw.kennzahlen(conn, von, bis, "schule", heute=HEUTE)} == {"DE-HE/1111", "DE-HE/2222"}
+    assert {r["gruppe"] for r in aw.kennzahlen(conn, von, bis, "kreis", heute=HEUTE)} == {"06611", "06999"}
+    assert len(aw.kennzahlen(conn, von, bis, filter={"schulform": "realschule"}, heute=HEUTE)) == 1
+    assert len(aw.kennzahlen(conn, von, bis, filter={"schule": "DE-HE/2222"}, heute=HEUTE)) == 1
+    assert len(aw.kennzahlen(conn, von, bis, filter={"stufe": 5}, heute=HEUTE)) == 1
+    assert len(aw.kennzahlen(conn, von, bis, filter={"kreis": "06611"}, heute=HEUTE)) == 1
+
+
+def test_unbekannte_gruppe_oder_filter():
+    with pytest.raises(ValueError):
+        aw.kennzahlen(None, VON, BIS, gruppe="klasse")
+    with pytest.raises(ValueError):
+        aw.kennzahlen(None, VON, BIS, filter={"lehrer": "x"})
+
+
+def test_zusammenfassen_unter_drei_schulen():
+    def z(g, schulen, aus, soll):
+        ids = {f"{g}{n}" for n in range(schulen)}
+        return {"gruppe": g, "erfassung": "plan", "schulen": schulen, "_schulen": ids, "klassen_tage": 10, "soll": soll,
+                "stattgefunden": soll - aus, "ausfall": aus, "ausfall_vertretung": 0, "ausfall_betreuung": 0,
+                "teilweise": 0, "unklar": 0, "ausfall_gesamt": aus, "ausfall_bezug": aus,
+                "quote": aus / soll, "je_klasse_tag": aus / 10, "vorlaeufig": False}
+    out = aw.zusammenfassen([z("A", 5, 1, 10), z("B", 1, 2, 10), z("C", 2, 4, 10)])
+    assert [r["gruppe"] for r in out] == ["A", "weitere"]
+    w = out[1]
+    assert (w["schulen"], w["ausfall_gesamt"], w["soll"], w["quote"], w["je_klasse_tag"]) == (3, 6, 20, 0.3, 0.3)
+
+
+def test_teilnehmer_nur_freie(conn):
+    i = schule(conn)
+    schule(conn, "8888", frei=False)
+    melde(conn, i, "vp", "07a", "2026-12-10", [])
+    melde(conn, i, "vp", "07b", "2026-12-10", [])
+    melde(conn, i, "vp", "07a", "2026-12-11", [])
+    t = aw.teilnehmer(conn)
+    assert len(t) == 1
+    assert t[0]["name"] == "Musterschule" and t[0]["erfassung"] == ["vp"] and t[0]["tage"] == 2
+    assert "kontakt" not in t[0]
+
+
+def test_halbjahr_grenzen():
+    assert aw.halbjahr(date(2027, 1, 31)) == (date(2026, 8, 1), date(2027, 1, 31))
+    assert aw.halbjahr(date(2027, 2, 1)) == (date(2027, 2, 1), date(2027, 7, 31))
+    assert aw.halbjahr(date(2026, 8, 1)) == (date(2026, 8, 1), date(2027, 1, 31))

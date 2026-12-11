@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_tabelle.html" import tabelle %}
+{% block inhalt %}
+<h1>Unterrichtsausfall</h1>
+<p>Zeitraum {{ von.strftime("%d.%m.%Y") }} – {{ bis.strftime("%d.%m.%Y") }} · {{ teilnehmer }} teilnehmende Schulen</p>
+{% if zeilen|selectattr("vorlaeufig")|list %}
+<p class="hinweis">Werte aus Vertretungsplänen (vp) sind bis zum Ende des Halbjahres vorläufig.</p>
+{% endif %}
+{{ tabelle(zeilen, "Bereich") }}
+<p><a href="/methodik">Wie gezählt wird</a></p>
+{% endblock %}

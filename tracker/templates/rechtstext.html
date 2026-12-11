@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<h1>{{ titel }}</h1>
+{% if text %}<div class="rechtstext">{{ text }}</div>{% else %}<p>Der Text ist noch nicht hinterlegt.</p>{% endif %}
+{% endblock %}

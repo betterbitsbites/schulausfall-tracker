@@ -1,0 +1,8 @@
+body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; color: #222; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid #ddd; padding: .3rem .5rem; text-align: left; }
+td.zahl, th.zahl { text-align: right; }
+.hinweis { background: #fff6d6; padding: .5rem; }
+footer { margin-top: 2rem; font-size: .9rem; color: #666; }
+nav a, footer a { margin-right: 1rem; }
+.rechtstext { white-space: pre-line; }

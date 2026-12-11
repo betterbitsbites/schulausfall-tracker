@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titel %}Verwaltung{% endblock %}
+{% block inhalt %}
+<h1>Verwaltung</h1>
+<form method="post" action="{{ url_for('admin.logout') }}"><button>Abmelden</button></form>
+<p><a href="{{ url_for('admin.backup') }}">Backup herunterladen</a></p>
+<h2>Instanzen</h2>
+<table><thead><tr><th>Schule</th><th>Status</th><th>Kontakt</th><th>angemeldet</th><th>letzte Meldung</th>
+<th class="zahl">Tage</th><th class="zahl">Fehler</th><th></th></tr></thead><tbody>
+{% for i in instanzen %}
+<tr><td>{{ i.name or "?" }}<br><small>{{ i.bundesland }}/{{ i.kennung }} · {{ i.id[:8] }}</small></td>
+<td>{{ i.status }}</td><td>{{ i.kontakt }}</td><td>{{ i.angemeldet_am[:10] }}</td>
+<td>{{ (i.zuletzt_gemeldet_am or "–")[:16] }}</td><td class="zahl">{{ i.tage }}</td><td class="zahl">{{ i.fehler }}</td>
+<td>
+<form method="post" action="{{ url_for('admin.status', iid=i.id) }}">
+<select name="status">{% for s in status %}<option{% if s == i.status %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+<button>Setzen</button></form>
+<form method="post" action="{{ url_for('admin.loeschen', iid=i.id) }}">
+<select name="daten"><option value="behalten">Zahlen behalten</option><option value="loeschen">alles löschen</option></select>
+<button>Löschen</button></form>
+</td></tr>
+{% else %}<tr><td colspan="8">Keine Instanzen.</td></tr>{% endfor %}
+</tbody></table>
+<h2>Widersprüche</h2>
+<table><thead><tr><th>erkannt</th><th>Schule</th><th>Klasse</th><th>Datum</th><th>Instanzen</th></tr></thead><tbody>
+{% for w in widersprueche %}
+<tr><td>{{ w.erkannt_am[:16] }}</td><td>{{ w.name }}</td><td>{{ w.klasse }}</td><td>{{ w.datum }}</td>
+<td>{{ w.instanz_a[:8] }} / {{ w.instanz_b[:8] }}</td></tr>
+{% else %}<tr><td colspan="5">Keine.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

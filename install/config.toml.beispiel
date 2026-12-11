@@ -1,0 +1,18 @@
+# Konfiguration des Trackers. Liegt im Datenverzeichnis (/var/lib/schulausfall-tracker/config.toml).
+# Änderungen wirken nach: systemctl restart schulausfall-tracker
+
+# Pflicht vor dem öffentlichen Betrieb. Zeilenumbrüche mit """ ... """.
+impressum = ""
+datenschutz = ""
+
+# Browser-Zugriff über https (z. B. Cloudflare Tunnel): Sitzungscookie nur über https senden.
+https = false
+
+# Anzahl vorgeschalteter Proxys, deren X-Forwarded-For-Kopfzeilen vertraut wird
+# (z. B. 1 hinter Cloudflare Tunnel oder einem Reverse-Proxy). 0 = keinem vertrauen.
+trusted_proxies = 0
+# Nur Anfragen von diesen Adressen dürfen solche Kopfzeilen setzen (Adresse des Proxys/Tunnels).
+proxy_quellen = ["127.0.0.1/32", "::1/128"]
+
+# Netze, aus denen /admin erreichbar ist. [] = von überall (nur mit gutem Passwort).
+admin_netze = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7"]

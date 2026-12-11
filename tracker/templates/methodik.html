@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titel %}Methodik{% endblock %}
+{% block inhalt %}
+<h1>Wie gezählt wird</h1>
+<p>Die Zahlen stammen aus lokalen schulausfall-Instanzen, die Stunden- und Vertretungspläne automatisch auswerten.
+Eingaben von Hand gibt es nur über die manuelle Erfassung einer Instanz; sie werden getrennt ausgewiesen.</p>
+<h2>Erfassungsarten</h2>
+<ul>
+<li><b>plan</b>: Stundenplan und Vertretungsplan. Jede geplante Stunde wird gemeldet; die Quote ist exakt.</li>
+<li><b>manuell</b>: Eltern tragen Plan und Ausfälle selbst ein; exakt, aber getrennt ausgewiesen.</li>
+<li><b>vp</b>: nur der Vertretungsplan der ganzen Schule. Ohne Stundentafel gibt es keine Quote, sondern
+Ausfallstunden je Klasse und Schultag (Klassen bis Stufe 10). Die Werte sind bis zum Ende des Halbjahres vorläufig.
+Oberstufe nur als absolute Zahl.</li>
+</ul>
+<h2>Kategorien</h2>
+<ul>
+<li><b>ohne Ersatz</b> (ausfall): kein Unterricht, keine Lehrkraft, z. B. Entfall, Eigenverantwortliches Arbeiten.</li>
+<li><b>Vertretung</b>: Unterricht durch eine andere Lehrkraft.</li>
+<li><b>Betreuung</b>: Aufsicht ohne Fachunterricht.</li>
+</ul>
+<p>Alle drei bedeuten: Die geplante Stunde der eigenen Lehrkraft fand nicht statt. Nicht sicher zuordenbare
+Abweichungen werden getrennt als „unklar“ gezählt, nie als Ausfall. Laufen parallele Kurse und fällt nur einer aus,
+zählt die Stunde als „teilweise“.</p>
+<p>Nicht gezählt werden Raumänderungen, getauschte oder vorgezogene Stunden, Ferien, bewegliche Ferientage,
+Schnee- und Hitzefrei. Pädagogische Tage und Fortbildungen zählen als Ausfall.</p>
+<h2>Jede Klasse und jeder Tag einmal</h2>
+<p>Melden mehrere Instanzen dieselbe Klasse am selben Tag, gilt plan vor manuell vor vp, sonst die zuletzt
+empfangene Meldung. Nur Tage, für die Daten vorlagen, gehen ein; fehlende Tage gelten als unbekannt.</p>
+<h2>Datenschutz</h2>
+<p>Der Tracker kennt keine Schülerinnen, Schüler oder Lehrkräfte. Öffentlich gibt es nur Monate und Halbjahre,
+je Schule nur Gesamtwerte, je Stufe oder Monat. Fächer gibt es nur gesamt oder je Bundesland. Bei Kreisen,
+Schulformen und Fächern werden Gruppen mit weniger als 3 Schulen zusammengefasst; reicht auch das nicht für
+3 Schulen, entfallen sie.</p>
+{% endblock %}

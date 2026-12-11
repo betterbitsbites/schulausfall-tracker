@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titel %}Schulausfall-Tracker{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<nav><a href="/">Übersicht</a><a href="/auswertung/schulform">Auswertungen</a><a href="/teilnehmer">Wer macht mit?</a><a href="/methodik">Methodik</a></nav>
+<main>{% block inhalt %}{% endblock %}</main>
+<footer><a href="/methodik">Methodik</a><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="https://github.com/betterbitsbites/schulausfall-tracker">Quelltext</a></footer>
+</body>
+</html>

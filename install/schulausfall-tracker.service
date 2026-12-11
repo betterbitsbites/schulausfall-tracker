@@ -1,0 +1,21 @@
+[Unit]
+Description=Schulausfall-Tracker (zentrale Auswertung)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=tracker
+Group=tracker
+Environment=TZ=Europe/Berlin
+Environment=TRACKER_DATA_DIR=/var/lib/schulausfall-tracker
+ExecStart=/opt/schulausfall-tracker/.venv/bin/gunicorn -w 1 --threads 4 -b 0.0.0.0:8090 tracker.wsgi:app
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/schulausfall-tracker
+
+[Install]
+WantedBy=multi-user.target

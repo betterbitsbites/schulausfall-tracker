@@ -39,8 +39,8 @@ Schulen statt aus Einzelmeldungen. Vorbild und Abgrenzung: die Elternerhebung in
 ## Aufbau
 
 Python 3.11+, Flask (App-Factory), Jinja, SQLite (WAL) mit nummerierten Migrationen, gunicorn
-unter systemd, Installer und Update wie bei schulausfall (git fetch + reset --hard, Migrationen
-beim Start).
+unter systemd (Port 8090), Proxmox-Skript `ct/schulausfall-tracker.sh` und Installer
+`install/tracker-install.sh` wie bei schulausfall (git fetch + reset --hard, Migrationen beim Start).
 
 Module (`tracker/`):
 
@@ -54,7 +54,8 @@ Module (`tracker/`):
 | `views_api.py` | `POST /api/v2/anmeldung`, `POST /api/v2/meldung`, `GET /api/v2/status` |
 | `views_public.py` | öffentliche Seiten |
 | `views_admin.py` | Verwaltung |
-| `cli.py` | `tracker admin-passwort`, `tracker export`, `tracker import`, `tracker backup` |
+| `cli.py` | `flask --app tracker.wsgi admin-passwort` (`--zufall`), `backup`, `export`, `import` |
+| `begrenzung.py` | Anfragebegrenzung im Speicher |
 
 ## Daten
 
@@ -62,7 +63,7 @@ Alle veränderlichen Daten liegen in **einem Datenverzeichnis** (Standard `/var/
 `tracker.db`, `secret_key`, `config.toml`. Code und Daten sind getrennt.
 
 Tabellen (Kern):
-- `instanz(id, token_hash, status: wartend|frei|gesperrt, schule_kennung, bundesland, kontakt,
+- `instanz(id, token_hash, status: wartend|frei|gesperrt|geloescht, schule_kennung, bundesland, kontakt,
   angemeldet_am, zuletzt_gemeldet_am)`; `kontakt` ist die einzige personenbezogene Angabe und
   erscheint nie öffentlich.
 - `schule(bundesland, kennung, name, kreis, schulform)`, PK (bundesland, kennung).
@@ -70,7 +71,8 @@ Tabellen (Kern):
 - `meldung_tag(instanz, schule, klasse, datum, erfassung, empfangen_am)`: Abdeckung.
 - `meldung_stunde(… , stunde, fach, status, fachfremd)`.
 - `widerspruch(...)`: wenn zwei Instanzen für dieselbe Klasse und denselben Tag Verschiedenes melden.
-- `abruf_log`: nur Zeit, Instanz, Ergebnis, Größe; **keine IP-Adressen dauerhaft**.
+- `protokoll`: nur Anfragen angemeldeter Instanzen mit Zeit, Pfad, Ergebnis, Größe; 90 Tage;
+  **keine IP-Adressen**.
 
 Zählregel: je Klasse und Tag gilt eine Meldung, Rang `plan` > `manuell` > `vp`, bei Gleichstand
 die zuletzt empfangene (wie im Meldeformat). Ausgewertet wird beim Abruf per SQL, nicht vorab
@@ -85,12 +87,15 @@ verdichtet; bei Bedarf später Cache.
   Wertelisten (Status, Fach, Schulform, Bundesland), Datum höchstens 14 Tage zurück und nicht in
   der Zukunft, Stunde 1–12, Schuljahr passend zum Datum. Eine Instanz darf nur für die Schule
   melden, mit der sie angemeldet ist.
-- **Begrenzung der Anfragen** je Token und je Absender (Anmeldung strenger als Meldung).
+- **Begrenzung der Anfragen:** Anmeldung 5/Stunde je Absender, Meldung 120/Stunde je Instanz,
+  Admin-Login 10/15 Minuten je Absender. Schuldaten (Name, Kreis, Schulform) ändern nur
+  freigeschaltete Instanzen; eine Anmeldung legt eine Schule nur neu an.
 - **Verwaltung** unter `/admin`: Passwort-Login (gehasht), Sitzungscookie `Secure`/`HttpOnly`/
   `SameSite=Strict`, CSRF-Schutz über Herkunftsprüfung wie in schulausfall; zusätzlich per
   Einstellung auf bestimmte Netze beschränkbar (lokal: nur LAN).
 - **Hinter Proxy/Tunnel:** Absender-IP nur aus Kopfzeilen übernehmen, wenn das in der
-  Konfiguration ausdrücklich eingeschaltet ist (ProxyFix mit fester Anzahl), sonst nicht fälschbar.
+  Konfiguration eingeschaltet ist (`trusted_proxies`) und die Anfrage von einer eingetragenen
+  `proxy_quellen`-Adresse kommt; sonst nicht fälschbar. Sitzungscookie `Secure` mit `https = true`.
 - Sicherheits-Header (CSP ohne Fremdquellen, keine externen Skripte oder Schriften), keine
   Tracking- oder Analysedienste.
 
@@ -99,10 +104,13 @@ verdichtet; bei Bedarf später Cache.
 - Der Tracker kennt nur Schulen, Klassennamen, Stufen, Daten, Stundennummern, kanonische Fächer
   und Kategorien. Keine Lehrkräfte, Kürzel, Räume oder Freitexte (die Prüfung weist unbekannte
   Felder ab).
-- **Öffentliche Mindestverdichtung:** öffentlich nur Zeiträume ab einem Monat; Werte je Schule nur
-  als Gesamtwert bzw. je Stufe, nicht je Klasse und Fach; Gruppen mit weniger als 3 Schulen werden
-  bei Kreis-/Schulformauswertungen zusammengefasst ausgewiesen statt einzeln. Rohdaten nie
-  öffentlich.
+- **Öffentliche Mindestverdichtung:** öffentlich nur ganze Monate (`?monat=JJJJ-MM`) oder Halbjahre
+  (`?halbjahr=JJJJ-1|2`, JJJJ = Beginn des Schuljahres); mit Schulfilter nur Gesamt, Stufe oder
+  Monat, nie Klasse oder Fach; Fächer nur ohne Filter oder je Bundesland (sonst ließen sich
+  Werte einzelner Schulen durch Differenzbildung ermitteln); bei Kreis, Schulform und Fach werden
+  Gruppen mit weniger als 3 Schulen als „weitere“ zusammengefasst, und „weitere“ erscheint nur mit
+  mindestens 3 verschiedenen Schulen. Auswertungen werden 5 Minuten zwischengespeichert.
+  Rohdaten nie öffentlich.
 - Kontaktdaten der Betreiber nur in der Verwaltung; Löschung einer Instanz samt Kontakt möglich,
   ihre Zahlen bleiben auf Wunsch anonym erhalten oder werden mitgelöscht.
 - Impressum und Datenschutzerklärung als Seiten mit Platzhaltertexten in `config.toml`;
@@ -121,7 +129,11 @@ verdichtet; bei Bedarf später Cache.
 Kennzahlen:
 - `plan`/`manuell`: Ausfallquote = ausgefallene / gemeldete Soll-Stunden.
 - `vp`: bis Stundentafeln vorliegen keine Quote, sondern **Ausfallstunden je Klasse und
-  Schultag** (Bezug: abgedeckte Tage × Klassen im Verzeichnis); Oberstufe nur absolut.
+  Schultag**. Bezug sind die gemeldeten Klassen-Tage bis Stufe 10; das funktioniert, weil jede
+  `vp`-Nachricht alle Klassen des Verzeichnisses enthält. Oberstufe nur absolut.
+- Parallele Kurse: Eine Klassenstunde gilt als ausgefallen, wenn alle Einträge ausgefallen sind
+  (Kategorie: ohne Ersatz vor Betreuung vor Vertretung), sonst als `teilweise`. Bei der Gruppe Fach
+  zählt jeder Eintrag einzeln.
 - `unklar` wird getrennt gezählt und nie als Ausfall.
 
 ## Verwaltung
@@ -131,8 +143,8 @@ Widerspruchsliste; Backup herunterladen.
 
 ## Umzug
 
-`tracker export <datei>` schreibt eine konsistente Kopie (SQLite-Backup-API) plus Konfiguration und
-Schlüssel in ein Archiv; `tracker import <datei>` stellt es auf dem neuen Server her. Tokens bleiben
+`export <datei>` schreibt eine konsistente Kopie (SQLite-Backup-API) plus Konfiguration und
+Schlüssel in ein Archiv; `import <datei>` stellt es auf dem neuen Server her. Tokens bleiben
 gültig, Instanzen ändern nur die Tracker-Adresse. Die Instanz-Seite trägt die Adresse als
 Einstellung, nicht fest im Code.
 

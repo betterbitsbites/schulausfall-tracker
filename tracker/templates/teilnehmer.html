@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titel %}Wer macht mit?{% endblock %}
+{% block inhalt %}
+<h1>Wer macht mit?</h1>
+<table><thead><tr><th>Schule</th><th>Schulform</th><th>Kreis</th><th>Bundesland</th><th>Erfassung</th><th>seit</th><th class="zahl">Tage</th></tr></thead>
+<tbody>{% for s in schulen %}
+<tr><td>{{ s.name }}</td><td>{{ s.schulform }}</td><td>{{ s.kreis }}</td><td>{{ s.bundesland }}</td>
+<td>{{ s.erfassung|join(", ") }}</td><td>{{ s.seit }}</td><td class="zahl">{{ s.tage }}</td></tr>
+{% else %}<tr><td colspan="7">Noch keine freigeschalteten Schulen.</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

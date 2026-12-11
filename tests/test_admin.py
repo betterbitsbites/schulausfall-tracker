@@ -1,0 +1,94 @@
+import pytest
+from werkzeug.security import generate_password_hash
+
+from tracker import create_app
+
+from .conftest import _anmelden
+
+
+def passwort_setzen(conn, pw="richtig-langes-pw"):
+    conn.execute("insert into setting values ('admin_passwort_hash', ?)", (generate_password_hash(pw),))
+    conn.commit()
+
+
+@pytest.fixture
+def client_admin(client, conn_app):
+    passwort_setzen(conn_app)
+    r = client.post("/admin/login", data={"passwort": "richtig-langes-pw"})
+    assert r.status_code == 302
+    return client
+
+
+def test_admin_aus_fremdem_netz_404(client):
+    assert client.get("/admin", environ_base={"REMOTE_ADDR": "198.51.100.7"}).status_code == 404
+    assert client.get("/admin/login", environ_base={"REMOTE_ADDR": "198.51.100.7"}).status_code == 404
+
+
+def test_leere_admin_netze_erlauben_alle(tmp_path):
+    (tmp_path / "config.toml").write_text("admin_netze = []\n")
+    c = create_app({"DATA_DIR": str(tmp_path), "TESTING": True}).test_client()
+    assert c.get("/admin/login", environ_base={"REMOTE_ADDR": "198.51.100.7"}).status_code == 200
+
+
+def test_ohne_login_umleitung(client):
+    r = client.get("/admin")
+    assert r.status_code == 302 and "/admin/login" in r.headers["Location"]
+
+
+def test_ohne_passwort_hinweis(client):
+    assert "admin-passwort" in client.get("/admin/login").get_data(as_text=True)
+    assert client.post("/admin/login", data={"passwort": "x"}).status_code == 403
+
+
+def test_login_falsch_richtig(client, conn_app):
+    passwort_setzen(conn_app)
+    assert client.post("/admin/login", data={"passwort": "falsch"}).status_code == 403
+    assert client.post("/admin/login", data={"passwort": "richtig-langes-pw"}).status_code == 302
+    assert client.get("/admin").status_code == 200
+    client.post("/admin/logout")
+    assert client.get("/admin").status_code == 302
+
+
+def test_login_begrenzung(client, conn_app):
+    passwort_setzen(conn_app)
+    for _ in range(10):
+        client.post("/admin/login", data={"passwort": "falsch"})
+    assert client.post("/admin/login", data={"passwort": "richtig-langes-pw"}).status_code == 429
+
+
+def test_uebersicht_zeigt_instanzen_und_kontakt(client_admin):
+    _anmelden(client_admin)
+    html = client_admin.get("/admin").get_data(as_text=True)
+    assert "Musterschule" in html and "k@example.org" in html and "wartend" in html
+
+
+def test_freigeben_aendert_status(client_admin, conn_app):
+    _, iid = _anmelden(client_admin)
+    r = client_admin.post(f"/admin/instanz/{iid}/status", data={"status": "frei"})
+    assert r.status_code == 302
+    assert conn_app.execute("select status from instanz").fetchone()[0] == "frei"
+    assert client_admin.post(f"/admin/instanz/{iid}/status", data={"status": "boss"}).status_code == 400
+    assert client_admin.post("/admin/instanz/gibtsnicht/status", data={"status": "frei"}).status_code == 404
+
+
+def test_loeschen(client_admin, conn_app):
+    _, a = _anmelden(client_admin)
+    _, b = _anmelden(client_admin)
+    client_admin.post(f"/admin/instanz/{a}/loeschen", data={"daten": "behalten"})
+    client_admin.post(f"/admin/instanz/{b}/loeschen", data={"daten": "loeschen"})
+    rows = conn_app.execute("select id, status, kontakt from instanz").fetchall()
+    assert [tuple(r) for r in rows] == [(a, "geloescht", "")]
+
+
+def test_post_fremde_herkunft_403(client_admin, conn_app):
+    _, iid = _anmelden(client_admin)
+    r = client_admin.post(f"/admin/instanz/{iid}/status", data={"status": "frei"},
+                          headers={"Origin": "https://boese.example"})
+    assert r.status_code == 403
+    assert conn_app.execute("select status from instanz").fetchone()[0] == "wartend"
+
+
+def test_backup_ist_sqlite(client_admin):
+    r = client_admin.get("/admin/backup")
+    assert r.status_code == 200 and r.data.startswith(b"SQLite format 3")
+    assert "attachment" in r.headers["Content-Disposition"]

@@ -1,10 +1,10 @@
-# Meldeformat v2 (Entwurf)
+# Meldeformat v2
 
 Vereinbarung zwischen den lokalen Instanzen (Erfassung) und dem Tracker (zentrale Auswertung).
 Beide Seiten halten sich an genau dieses Dokument. Änderungen nur mit neuer Versionsnummer.
 
-Status: **Entwurf**, noch nicht umgesetzt. Grundlage ist der Klassen-Export `schema: 1` von
-[schulausfall](https://github.com/betterbitsbites/schulausfall) (`/k/<token>.json`).
+Status: Der Tracker nimmt Meldungen nach diesem Format an. Grundlage ist der Klassen-Export
+`schema: 1` von [schulausfall](https://github.com/betterbitsbites/schulausfall) (`/k/<token>.json`).
 
 ## Grundsätze
 
@@ -127,7 +127,11 @@ Nicht zuordenbar → `sonstiges`. Der Originalcode wird nicht übertragen.
   diese Tage (idempotent, Korrekturen durch erneutes Senden).
 - Rückwirkend höchstens 14 Tage; ältere Tage lehnt der Tracker ab.
 
-Antwort: `200 {"angenommen": <Tage>, "abgelehnt": [{"datum": …, "grund": …}]}`.
+Antwort: `200 {"angenommen": <Tage>, "abgelehnt": [{"klasse": …, "datum": …, "grund": …}]}`.
+Abgelehnte Tage (`Zukunft`, `älter als 14 Tage`, `falsches Schuljahr`, `datum ungültig`) werden
+übersprungen, der Rest gespeichert. Formfehler (unbekannte Felder, Werte außerhalb der Listen)
+weisen die ganze Nachricht mit `400 {"fehler": [...]}` ab. `403` bei fremder Schule oder fremder
+`instanz`, `401` ohne gültiges Token, `413` über 1 MiB, `429` bei zu vielen Nachrichten.
 
 ## Klassenverzeichnis (Pflicht bei `vp`)
 
@@ -160,6 +164,11 @@ werden protokolliert und fließen in eine Plausibilitätsprüfung der Instanzen 
 
 Die Instanz registriert sich einmal beim Tracker und erhält ein Token. Der Betreiber gibt neue
 Instanzen frei (Missbrauchsschutz), bevor ihre Daten in öffentliche Auswertungen eingehen.
+
+`POST /api/v2/anmeldung` mit `{"schule": {…wie oben…}, "kontakt": "<höchstens 200 Zeichen>"}` →
+`201 {"instanz": "<id>", "token": "<token>", "status": "wartend"}`. Das Token wird nur dieses eine Mal
+übertragen; der Tracker speichert nur seinen Hash. Eine Instanz meldet nur für die Schule, mit der
+sie angemeldet ist. `GET /api/v2/status` (mit Token) liefert Status und letzte Meldung.
 
 ## Offene Punkte
 
