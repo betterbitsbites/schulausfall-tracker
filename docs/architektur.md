@@ -129,8 +129,10 @@ verdichtet; bei Bedarf später Cache.
 Kennzahlen:
 - `plan`/`manuell`: Ausfallquote = ausgefallene / gemeldete Soll-Stunden.
 - `vp`: bis Stundentafeln vorliegen keine Quote, sondern **Ausfallstunden je Klasse und
-  Schultag**. Bezug sind die gemeldeten Klassen-Tage bis Stufe 10; das funktioniert, weil jede
-  `vp`-Nachricht alle Klassen des Verzeichnisses enthält. Oberstufe nur absolut.
+  Schultag**. Bezug: jeder geprüfte Tag der Schule (es liegt eine `vp`-Meldung vor) × jede Klasse
+  ihres Klassenverzeichnisses bis Stufe 10. Der Tracker rechnet das selbst, die Zahl stimmt also
+  auch, wenn eine Meldung Klassen weglässt. Klassen-Tage, für die eine andere Erfassungsart gilt,
+  zählen dort. Oberstufe nur absolut.
 - Parallele Kurse: Eine Klassenstunde gilt als ausgefallen, wenn alle Einträge ausgefallen sind
   (Kategorie: ohne Ersatz vor Betreuung vor Vertretung), sonst als `teilweise`. Bei der Gruppe Fach
   zählt jeder Eintrag einzeln.

@@ -3,7 +3,7 @@ import sqlite3
 from collections import defaultdict
 from datetime import date
 
-from .schema import AUSFALL, RANG
+from .schema import AUSFALL, RANG, schuljahr
 
 GRUPPEN = ("gesamt", "bundesland", "kreis", "schulform", "stufe", "fach", "monat", "schule")
 FILTER = ("bundesland", "kreis", "schulform", "stufe", "schule")
@@ -94,6 +94,36 @@ def _quoten(z: dict, vorlaeufig: bool) -> dict:
     return z
 
 
+def _vp_klassen_tage(conn, von: date, bis: date, nur_frei: bool, gewinner: dict):
+    """Bezug für vp: jeder geprüfte Tag einer Schule × jede Klasse ihres Verzeichnisses (bis Stufe 10).
+
+    Ein Tag gilt als geprüft, wenn eine vp-Meldung der Schule für ihn vorliegt. Klassen-Tage, die eine
+    andere Erfassungsart gewonnen hat, zählen dort und nicht hier."""
+    frei = "and i.status in ('frei', 'geloescht')" if nur_frei else ""
+    tage = conn.execute(f"""
+        select distinct t.bundesland, t.kennung, t.datum, s.kreis, s.schulform
+        from meldung_tag t join instanz i on i.id = t.instanz_id
+        join schule s on s.bundesland = t.bundesland and s.kennung = t.kennung
+        where t.erfassung = 'vp' and t.datum between ? and ? {frei}""",
+                        (von.isoformat(), bis.isoformat())).fetchall()
+    anders = {(t["bundesland"], t["kennung"], t["klasse"], t["datum"])
+              for t in gewinner.values() if t["erfassung"] != "vp"}
+    verzeichnis: dict[tuple, list] = {}
+    for tag in tage:
+        sj = schuljahr(date.fromisoformat(tag["datum"]))
+        schluessel = (tag["bundesland"], tag["kennung"], sj)
+        if schluessel not in verzeichnis:
+            verzeichnis[schluessel] = conn.execute(
+                "select name, stufe from klasse where bundesland=? and kennung=? and schuljahr=? "
+                "and (stufe is null or stufe <= 10)", schluessel).fetchall()
+        for k in verzeichnis[schluessel]:
+            if (tag["bundesland"], tag["kennung"], k["name"], tag["datum"]) in anders:
+                continue
+            yield {"bundesland": tag["bundesland"], "kennung": tag["kennung"], "klasse": k["name"],
+                   "datum": tag["datum"], "stufe": k["stufe"], "kreis": tag["kreis"],
+                   "schulform": tag["schulform"]}
+
+
 def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict | None = None,
                nur_frei: bool = True, heute: date | None = None) -> list[dict]:
     filter = dict(filter or {})
@@ -119,7 +149,7 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
     for schluessel, t in gewinner.items():
         e = t["erfassung"]
         im_bezug = e != "vp" or t["stufe"] is None or t["stufe"] <= 10
-        if im_bezug:
+        if im_bezug and e != "vp":
             gesamt_je_erfassung[e] += 1
         if gruppe == "fach":
             for _stunde, fach, status in eintraege[schluessel]:
@@ -131,12 +161,20 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
             continue
         a = acc[(_gruppenwert(t, gruppe), e)]
         a["schulen"].add((t["bundesland"], t["kennung"]))
-        if im_bezug:
+        if im_bezug and e != "vp":
             a["klassen_tage"] += 1
         for status in klassenstunden((s, st) for s, _f, st in eintraege[schluessel]).values():
             a[status] += 1
             if status in AUSFALL and im_bezug:
                 a["ausfall_bezug"] += 1
+    for pseudo in _vp_klassen_tage(conn, von, bis, nur_frei, gewinner):
+        if not _passt(pseudo, filter):
+            continue
+        gesamt_je_erfassung["vp"] += 1
+        if gruppe != "fach":
+            a = acc[(_gruppenwert(pseudo, gruppe), "vp")]
+            a["schulen"].add((pseudo["bundesland"], pseudo["kennung"]))
+            a["klassen_tage"] += 1
     if gruppe == "fach":
         for (_g, e), a in acc.items():
             a["klassen_tage"] = gesamt_je_erfassung[e]

@@ -91,21 +91,49 @@ def test_klassenstunden_regeln():
     assert aw.klassenstunden([(1, "unklar"), (2, "stattgefunden")]) == {1: "unklar", 2: "stattgefunden"}
 
 
-def test_vp_je_klasse_tag(conn):
+def verzeichnis(conn, *namen, kennung="9999", schuljahr="2026/27"):
+    from tracker.annahme import stufe_aus_name
+    with conn:
+        for n in namen:
+            conn.execute("insert into klasse values ('DE-HE', ?, ?, ?, ?)", (kennung, schuljahr, n, stufe_aus_name(n)))
+
+
+def test_vp_bezug_aus_verzeichnis_auch_wenn_klassen_fehlen(conn):
     i = schule(conn)
-    for k in ("07a", "07b", "07c", "07d"):
-        for d in ("2026-12-10", "2026-12-11"):
-            melde(conn, i, "vp", k, d, [])
-    melde_extra = [(1, "englisch", "ausfall"), (2, "englisch", "ausfall"), (3, "sport", "ausfall_betreuung")]
-    conn.execute("delete from meldung_tag where klasse='07a' and datum='2026-12-10'")
-    melde(conn, i, "vp", "07a", "2026-12-10", melde_extra + [(4, "kunst", "ausfall_vertretung")])
+    verzeichnis(conn, "07a", "07b", "07c", "07d")
+    melde(conn, i, "vp", "07a", "2026-12-10", [(1, "englisch", "ausfall"), (2, "englisch", "ausfall"),
+                                               (3, "sport", "ausfall_betreuung"), (4, "kunst", "ausfall_vertretung")])
+    melde(conn, i, "vp", "07b", "2026-12-11", [])
     r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "vp")
     assert r["soll"] is None and r["quote"] is None
     assert r["klassen_tage"] == 8 and r["ausfall_gesamt"] == 4 and r["je_klasse_tag"] == 0.5
 
 
+def test_vp_bezug_ohne_klassentage_anderer_erfassung(conn):
+    v, p = schule(conn), schule(conn)
+    verzeichnis(conn, "07a", "07b")
+    melde(conn, v, "vp", "07a", "2026-12-10", [(1, "englisch", "ausfall")])
+    melde(conn, p, "plan", "07b", "2026-12-10", [(1, "englisch", "stattgefunden")])
+    r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "vp")
+    assert r["klassen_tage"] == 1
+
+
+def test_vp_bezug_je_stufe_und_filter(conn):
+    i = schule(conn)
+    verzeichnis(conn, "05a", "05b", "07a")
+    melde(conn, i, "vp", "07a", "2026-12-10", [(1, "englisch", "ausfall")])
+    z = {r["gruppe"]: r for r in aw.kennzahlen(conn, VON, BIS, "stufe", heute=HEUTE)}
+    assert z[5]["klassen_tage"] == 2 and z[5]["ausfall_gesamt"] == 0 and z[5]["je_klasse_tag"] == 0
+    assert z[7]["klassen_tage"] == 1 and z[7]["je_klasse_tag"] == 1.0
+    r = eine(aw.kennzahlen(conn, VON, BIS, filter={"stufe": 5}, heute=HEUTE), "vp")
+    assert r["klassen_tage"] == 2
+    f = {r["gruppe"]: r for r in aw.kennzahlen(conn, VON, BIS, "fach", heute=HEUTE)}
+    assert f["englisch"]["klassen_tage"] == 3
+
+
 def test_vp_oberstufe_nur_absolut(conn):
     i = schule(conn)
+    verzeichnis(conn, "07a", "Q1")
     melde(conn, i, "vp", "07a", "2026-12-10", [(1, "englisch", "ausfall")])
     melde(conn, i, "vp", "Q1", "2026-12-10", [(1, "englisch", "ausfall"), (2, "physik", "ausfall")], stufe=12)
     r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "vp")
