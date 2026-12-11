@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-<nav><a href="/">Übersicht</a><a href="/auswertung/schulform">Auswertungen</a><a href="/teilnehmer">Wer macht mit?</a><a href="/methodik">Methodik</a></nav>
+<nav><a href="/">Übersicht</a><a href="/auswertung/schulform">Auswertungen</a><a href="/teilnehmer">Wer macht mit?</a><a href="/methodik">Methodik</a>{% if admin_menue %}<a href="/admin">Verwaltung</a>{% endif %}</nav>
 <main>{% block inhalt %}{% endblock %}</main>
 <footer><a href="/methodik">Methodik</a><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="https://github.com/betterbitsbites/schulausfall-tracker">Quelltext</a></footer>
 </body>

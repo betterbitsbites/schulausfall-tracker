@@ -92,3 +92,10 @@ def test_backup_ist_sqlite(client_admin):
     r = client_admin.get("/admin/backup")
     assert r.status_code == 200 and r.data.startswith(b"SQLite format 3")
     assert "attachment" in r.headers["Content-Disposition"]
+
+
+def test_menue_verwaltung_nur_im_admin_netz(client):
+    html = client.get("/").get_data(as_text=True)
+    assert 'href="/admin"' in html
+    fremd = client.get("/", environ_base={"REMOTE_ADDR": "198.51.100.7"}).get_data(as_text=True)
+    assert 'href="/admin"' not in fremd

@@ -31,6 +31,12 @@ def _im_netz(adresse: str | None, netze: list[str]) -> bool:
     return any(ip in ipaddress.ip_network(n, strict=False) for n in netze)
 
 
+@bp.app_context_processor
+def _menue():
+    netze = current_app.config["ADMIN_NETZE"]
+    return {"admin_menue": bool(netze) and _im_netz(request.remote_addr, netze)}
+
+
 @bp.before_request
 def _vorher():
     if not _im_netz(request.remote_addr, current_app.config["ADMIN_NETZE"]):
