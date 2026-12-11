@@ -1,7 +1,7 @@
 import ipaddress
 import logging
 
-from flask import Flask
+from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from . import cli, config, db
@@ -57,6 +57,8 @@ def create_app(overrides: dict | None = None) -> Flask:
         resp.headers["Content-Security-Policy"] = CSP
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "same-origin"
+        if request.method == "POST" and resp.status_code < 400:
+            app.extensions.pop("auswertung_cache", None)  # neue Daten oder Freigaben sofort zeigen
         return resp
 
     if not app.config["IMPRESSUM"] or not app.config["DATENSCHUTZ"]:
