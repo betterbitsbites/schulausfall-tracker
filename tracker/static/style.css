@@ -6,3 +6,4 @@ td.zahl, th.zahl { text-align: right; }
 footer { margin-top: 2rem; font-size: .9rem; color: #666; }
 nav a, footer a { margin-right: 1rem; }
 .rechtstext { white-space: pre-line; }
+.auswahl label { margin-right: 1rem; display: inline-block; margin-bottom: .5rem; }

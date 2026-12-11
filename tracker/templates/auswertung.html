@@ -3,10 +3,17 @@
 {% block titel %}Auswertung nach {{ gruppen[gruppe] }}{% endblock %}
 {% block inhalt %}
 <h1>Auswertung nach {{ gruppen[gruppe] }}</h1>
-<p>{% for g, t in gruppen.items() %}<a href="/auswertung/{{ g }}">{{ t }}</a> {% endfor %}</p>
+<p>{% for g, t in gruppen.items() %}<a href="/auswertung/{{ g }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}">{{ t }}</a> {% endfor %}</p>
 <p>Zeitraum {{ von.strftime("%d.%m.%Y") }} – {{ bis.strftime("%d.%m.%Y") }}{% if filter %} · Filter: {% for k, v in filter.items() %}{{ k }} = {{ v }} {% endfor %}{% endif %}</p>
-<form method="get"><label>Monat <input name="monat" placeholder="JJJJ-MM" size="8" required pattern="\d{4}-\d{2}"></label> <button>Anzeigen</button></form>
-<form method="get"><label>Halbjahr <input name="halbjahr" placeholder="JJJJ-1" size="7" required pattern="\d{4}-[12]"></label> <button>Anzeigen</button></form>
+<form method="get" class="auswahl">
+<label>Zeitraum <select name="zeitraum"><option value="">laufendes Halbjahr</option>
+{% for v, t in zeitraeume %}<option value="{{ v }}"{% if gewaehlt.zeitraum == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<label>Schule <select name="schule"><option value="">alle</option>
+{% for v, t in schulen %}<option value="{{ v }}"{% if gewaehlt.schule == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<label>Stufe <select name="stufe"><option value="">alle</option>
+{% for st in stufen %}<option value="{{ st }}"{% if gewaehlt.stufe == st|string %} selected{% endif %}>{{ st }}</option>{% endfor %}</select></label>
+<button>Anzeigen</button>
+</form>
 {{ tabelle(zeilen, gruppen[gruppe], namen) }}
 <p><a href="/api/v2/auswertung/{{ gruppe }}">Als JSON</a></p>
 {% endblock %}

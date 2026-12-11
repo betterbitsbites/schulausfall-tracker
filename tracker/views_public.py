@@ -40,15 +40,62 @@ def erlaubt(gruppe: str, filter: dict) -> bool:
     return gruppe in aw.GRUPPEN
 
 
+MONATSNAMEN = ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September",
+               "Oktober", "November", "Dezember")
+
+
+def _argumente() -> dict:
+    """Leere Formularfelder ignorieren; ?zeitraum= (JJJJ-MM oder JJJJ-1|2) auf monat/halbjahr abbilden."""
+    args = {k: v for k, v in request.args.items() if v != ""}
+    z = args.pop("zeitraum", None)
+    if z is not None:
+        if "monat" in args or "halbjahr" in args:
+            raise ValueError("zeitraum")
+        if _MONAT.fullmatch(z):
+            args["monat"] = z
+        elif _HALBJAHR.fullmatch(z):
+            args["halbjahr"] = z
+        else:
+            raise ValueError("zeitraum")
+    return args
+
+
+def zeitraeume(heute: date) -> list[tuple[str, str]]:
+    """Auswahl: Halbjahre und Monate des laufenden und des vorigen Schuljahres, neueste zuerst."""
+    beginn = heute.year if heute.month >= 8 else heute.year - 1
+    out = []
+    for j in (beginn, beginn - 1):
+        hj = [(f"{j}-2", f"2. Halbjahr {j}/{(j + 1) % 100:02d}"), (f"{j}-1", f"1. Halbjahr {j}/{(j + 1) % 100:02d}")]
+        monate = []
+        for i in range(12):
+            jahr, mon = (j, 8 + i) if i < 5 else (j + 1, i - 4)
+            if date(jahr, mon, 1) <= heute:
+                monate.append((f"{jahr}-{mon:02d}", f"{MONATSNAMEN[mon - 1]} {jahr}"))
+        if j == beginn and heute < date(j + 1, 2, 1):
+            hj = hj[1:]
+        out += hj + monate[::-1]
+    return out
+
+
+def _schulauswahl() -> list[tuple[str, str]]:
+    return [(f"{r[0]}/{r[1]}", r[2]) for r in get_db().execute(
+        "select distinct s.bundesland, s.kennung, s.name from schule s join instanz i "
+        "on i.bundesland = s.bundesland and i.kennung = s.kennung where i.status = 'frei' order by s.name")]
+
+
 def _abfrage(gruppe: str):
-    unbekannt = set(request.args) - set(aw.FILTER) - {"monat", "halbjahr"}
-    filter = {k: v for k, v in request.args.items() if k in aw.FILTER}
+    try:
+        args = _argumente()
+    except ValueError:
+        abort(400)
+    unbekannt = set(args) - set(aw.FILTER) - {"monat", "halbjahr"}
+    filter = {k: v for k, v in args.items() if k in aw.FILTER}
     if unbekannt or not erlaubt(gruppe, filter):
         abort(400)
     try:
         if "stufe" in filter:
             filter["stufe"] = int(filter["stufe"])
-        von, bis = zeitraum(request.args, date.today())
+        von, bis = zeitraum(args, date.today())
     except ValueError:
         abort(400)
     schluessel = (gruppe, von, bis, tuple(sorted(filter.items())))
@@ -79,8 +126,11 @@ def index():
 def auswertung(gruppe):
     von, bis, filter, zeilen = _abfrage(gruppe)
     namen = _schulnamen() if gruppe == "schule" else {}
+    gewaehlt = {k: v for k, v in request.args.items() if v != ""}
     return render_template("auswertung.html", gruppe=gruppe, gruppen=GRUPPEN_TEXT, von=von, bis=bis,
-                           filter=filter, zeilen=zeilen, namen=namen)
+                           filter=filter, zeilen=zeilen, namen=namen, gewaehlt=gewaehlt,
+                           schulen=_schulauswahl(), zeitraeume=zeitraeume(date.today()),
+                           stufen=range(5, 14))
 
 
 @bp.get("/api/v2/auswertung/<gruppe>")

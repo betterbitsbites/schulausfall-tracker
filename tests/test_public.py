@@ -94,3 +94,41 @@ def test_impressum_aus_config(tmp_path):
     assert "Musterverein e. V." in c.get("/impressum").get_data(as_text=True)
     assert "noch nicht hinterlegt" in c.get("/datenschutz").get_data(as_text=True)
 
+
+
+def test_auswahl_formular_schulen_und_zeitraum(client_mit_daten):
+    html = client_mit_daten.get("/auswertung/fach").get_data(as_text=True)
+    assert '<select name="schule"' in html and 'value="DE-HE/9999"' in html
+    assert '<select name="zeitraum"' in html and f'value="{HEUTE:%Y-%m}"' in html
+    assert '<select name="stufe"' in html
+
+
+def test_leere_auswahl_wird_ignoriert(client_mit_daten):
+    r = client_mit_daten.get("/api/v2/auswertung/fach?schule=&stufe=&zeitraum=")
+    assert r.status_code == 200 and r.get_json()["filter"] == {}
+
+
+def test_zeitraum_parameter(client_mit_daten):
+    d = client_mit_daten.get(f"/api/v2/auswertung/gesamt?zeitraum={HEUTE:%Y-%m}").get_json()
+    assert d["von"] == f"{HEUTE:%Y-%m}-01"
+    d = client_mit_daten.get("/api/v2/auswertung/gesamt?zeitraum=2026-2").get_json()
+    assert (d["von"], d["bis"]) == ("2027-02-01", "2027-07-31")
+    assert client_mit_daten.get("/auswertung/gesamt?zeitraum=quatsch").status_code == 400
+
+
+def test_auswahl_bleibt_gewaehlt(client_mit_daten):
+    html = client_mit_daten.get("/auswertung/fach?schule=DE-HE/9999").get_data(as_text=True)
+    assert 'value="DE-HE/9999" selected' in html
+
+
+def test_zeitraeume_auswahl():
+    from tracker.views_public import zeitraeume
+    werte = [v for v, _ in zeitraeume(date(2027, 1, 15))]
+    assert werte[:3] == ["2026-1", "2027-01", "2026-12"]
+    assert "2026-2" not in werte and "2025-2" in werte and "2025-08" in werte
+    assert [v for v, _ in zeitraeume(date(2027, 3, 1))][:2] == ["2026-2", "2026-1"]
+
+
+def test_gruppenlinks_behalten_auswahl(client_mit_daten):
+    html = client_mit_daten.get("/auswertung/gesamt?schule=DE-HE/9999").get_data(as_text=True)
+    assert 'href="/auswertung/fach?schule=DE-HE%2F9999"' in html
