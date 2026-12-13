@@ -28,6 +28,9 @@ Status: Der Tracker nimmt Meldungen nach diesem Format an. Grundlage ist der Kla
 
 Der Tracker weist `manuell` immer getrennt aus und kennzeichnet Quoten aus `vp` als Schätzung.
 
+Bei `manuell` meldet die Instanz jeden Schultag ab Beginn der Erfassung; Stunden, die niemand als
+ausgefallen eingetragen hat, kommen als `stattgefunden`. Die Quote ist dadurch eine Untergrenze.
+
 ## Kategorien je Stunde
 
 | `status` | Bedeutung | zählt als Ausfall |
