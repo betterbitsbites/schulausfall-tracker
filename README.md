@@ -74,6 +74,10 @@ In `/var/lib/schulausfall-tracker/config.toml` (Beispiel: [install/config.toml.b
 Öffentlich gibt es nur Monate und Halbjahre, auch je Schule, Stufe und Fach, aber nie einzelne
 Klassen, Tage oder Stunden.
 
+## Weiterentwicklung
+
+Wünsche und offene Punkte: [docs/wuensche.md](docs/wuensche.md).
+
 ## Entwicklung
 
 ```bash
