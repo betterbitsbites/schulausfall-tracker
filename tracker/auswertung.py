@@ -79,11 +79,13 @@ def _passt(tag, filter: dict) -> bool:
 
 
 def _neu() -> dict:
-    return {"schulen": set(), "klassen_tage": 0, "ausfall_bezug": 0, **{k: 0 for k in ZAEHLER}}
+    return {"schulen": set(), "klassen_tage": 0, "ausfall_bezug": 0, "bezug_vertretung": 0, **{k: 0 for k in ZAEHLER}}
 
 
-def _abschluss(gruppe, erfassung, a: dict, vorlaeufig: bool) -> dict:
-    ausfall_gesamt = a["ausfall"] + a["ausfall_vertretung"] + a["ausfall_betreuung"]
+def _abschluss(gruppe, erfassung, a: dict, vorlaeufig: bool, vertretung_als_ausfall: bool = True) -> dict:
+    ausfall_gesamt = a["ausfall"] + a["ausfall_betreuung"] + (a["ausfall_vertretung"] if vertretung_als_ausfall else 0)
+    if not vertretung_als_ausfall:  # Vertretung zählt als stattgefunden: Soll bleibt, Ausfall sinkt
+        a["ausfall_bezug"] -= a["bezug_vertretung"]
     schulen = len(a["schulen"])
     zeile = {"gruppe": gruppe, "erfassung": erfassung, "schulen": schulen, "_schulen": set(a["schulen"]),
              "klassen_tage": a["klassen_tage"], **{k: a[k] for k in ZAEHLER},
@@ -133,7 +135,9 @@ def _vp_klassen_tage(conn, von: date, bis: date, nur_frei: bool, alle: dict):
 
 
 def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict | None = None,
-               nur_frei: bool = True, heute: date | None = None) -> list[dict]:
+               nur_frei: bool = True, heute: date | None = None, vertretung_als_ausfall: bool = True) -> list[dict]:
+    """Kennzahlen je Gruppe und Erfassungsart. `vertretung_als_ausfall=False`: Vertretung zählt als stattgefunden
+    (nur Ausfall gesamt, Quote und je Klasse und Tag ändern sich; die Spalte Vertretung bleibt)."""
     filter = dict(filter or {})
     if gruppe not in GRUPPEN:
         raise ValueError(f"unbekannte Gruppe: {gruppe}")
@@ -162,6 +166,7 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
             a["teilweise"] += teilweise
             if status in AUSFALL and im_bezug:
                 a["ausfall_bezug"] += 1
+                a["bezug_vertretung"] += status == "ausfall_vertretung"
 
     for k, t in tage.items():
         e = t["erfassung"]
@@ -193,7 +198,7 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
     if gruppe == "fach":
         for (_g, e), a in acc.items():
             a["klassen_tage"] = gesamt_je_erfassung[e]
-    zeilen = [_abschluss(g, e, a, vorlaeufig) for (g, e), a in acc.items()]
+    zeilen = [_abschluss(g, e, a, vorlaeufig, vertretung_als_ausfall) for (g, e), a in acc.items()]
     return sorted(zeilen, key=lambda z: (str(z["gruppe"]), z["erfassung"]))
 
 

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_umschalter.html" import umschalter %}
 {% from "_tabelle.html" import tabelle %}
 {% block inhalt %}
 <h1>Unterrichtsausfall</h1>
@@ -6,6 +7,7 @@
 {% if zeilen|selectattr("vorlaeufig")|list %}
 <p class="hinweis">Werte aus Vertretungsplänen (vp) sind bis zum Ende des Halbjahres vorläufig.</p>
 {% endif %}
+{{ umschalter('/') }}
 {{ tabelle(zeilen, "Bereich") }}
 <p><a href="/methodik">Wie gezählt wird</a></p>
 {% endblock %}

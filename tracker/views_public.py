@@ -88,6 +88,9 @@ def _abfrage(gruppe: str):
         args = _argumente()
     except ValueError:
         abort(400)
+    vertretung = args.pop("vertretung", "ausfall")
+    if vertretung not in ("ausfall", "stattgefunden"):
+        abort(400)
     unbekannt = set(args) - set(aw.FILTER) - {"monat", "halbjahr"}
     filter = {k: v for k, v in args.items() if k in aw.FILTER}
     if unbekannt or not erlaubt(gruppe, filter):
@@ -98,12 +101,12 @@ def _abfrage(gruppe: str):
         von, bis = zeitraum(args, date.today())
     except ValueError:
         abort(400)
-    schluessel = (gruppe, von, bis, tuple(sorted(filter.items())))
+    schluessel = (gruppe, von, bis, tuple(sorted(filter.items())), vertretung)
     cache = current_app.extensions.setdefault("auswertung_cache", {})
     treffer = cache.get(schluessel)
     if treffer and treffer[0] > time.monotonic():
         return von, bis, filter, treffer[1]
-    zeilen = aw.kennzahlen(get_db(), von, bis, gruppe, filter)
+    zeilen = aw.kennzahlen(get_db(), von, bis, gruppe, filter, vertretung_als_ausfall=vertretung == "ausfall")
     zeilen = aw.oeffentlich(zeilen)
     if len(cache) > 1000:
         cache.clear()

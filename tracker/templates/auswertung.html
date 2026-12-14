@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_tabelle.html" import tabelle %}
+{% from "_umschalter.html" import umschalter %}
 {% block titel %}Auswertung nach {{ gruppen[gruppe] }}{% endblock %}
 {% block inhalt %}
 <h1>Auswertung nach {{ gruppen[gruppe] }}</h1>
@@ -12,8 +13,10 @@
 {% for v, t in schulen %}<option value="{{ v }}"{% if gewaehlt.schule == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
 <label>Stufe <select name="stufe"><option value="">alle</option>
 {% for st in stufen %}<option value="{{ st }}"{% if gewaehlt.stufe == st|string %} selected{% endif %}>{{ st }}</option>{% endfor %}</select></label>
+{% if gewaehlt.vertretung %}<input type="hidden" name="vertretung" value="{{ gewaehlt.vertretung }}">{% endif %}
 <button>Anzeigen</button>
 </form>
+{{ umschalter('/auswertung/' ~ gruppe) }}
 {{ tabelle(zeilen, gruppen[gruppe], namen) }}
-<p><a href="/api/v2/auswertung/{{ gruppe }}">Als JSON</a></p>
+<p><a href="/api/v2/auswertung/{{ gruppe }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}">Als JSON</a></p>
 {% endblock %}

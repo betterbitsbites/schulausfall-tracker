@@ -135,6 +135,9 @@ Kennzahlen:
   (Kategorie: ohne Ersatz vor Betreuung vor Vertretung); `teilweise` zählt diese Stunden zusätzlich
   („davon teilweise“). Bei der Gruppe Fach gilt dieselbe Regel je Stunde und Fach.
 - `unklar` wird getrennt gezählt und nie als Ausfall.
+- Umschalter `?vertretung=ausfall|stattgefunden` (Standard `ausfall`, auch in `/api/v2/auswertung`, Teil des
+  Cache-Schlüssels): bei `stattgefunden` fehlen Klassenstunden der Kategorie Vertretung in Ausfall gesamt,
+  Quote und je Klasse und Tag; Soll und die Spalte Vertretung bleiben.
 
 ## Verwaltung
 

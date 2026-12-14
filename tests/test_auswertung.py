@@ -202,3 +202,13 @@ def test_halbjahr_grenzen():
     assert aw.halbjahr(date(2027, 1, 31)) == (date(2026, 8, 1), date(2027, 1, 31))
     assert aw.halbjahr(date(2027, 2, 1)) == (date(2027, 2, 1), date(2027, 7, 31))
     assert aw.halbjahr(date(2026, 8, 1)) == (date(2026, 8, 1), date(2027, 1, 31))
+
+
+def test_vertretung_als_stattgefunden(conn):
+    i = schule(conn)
+    melde(conn, i, "plan", "07d", "2026-12-10", [
+        (1, "englisch", "stattgefunden"), (2, "englisch", "stattgefunden"), (3, "mathematik", "ausfall"),
+        (4, "mathematik", "ausfall_vertretung"), (5, "sport", "stattgefunden"), (6, "sport", "unklar")])
+    r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE, vertretung_als_ausfall=False), "plan")
+    assert (r["soll"], r["ausfall_gesamt"], r["quote"], r["je_klasse_tag"]) == (5, 1, 0.2, 1.0)
+    assert r["ausfall_vertretung"] == 1        # Spalte bleibt sichtbar

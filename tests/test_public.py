@@ -132,3 +132,16 @@ def test_zeitraeume_auswahl():
 def test_gruppenlinks_behalten_auswahl(client_mit_daten):
     html = client_mit_daten.get("/auswertung/gesamt?schule=DE-HE/9999").get_data(as_text=True)
     assert 'href="/auswertung/fach?schule=DE-HE%2F9999"' in html
+
+
+def test_umschalter_vertretung(app, conn_app):
+    p = schule(conn_app, "1111")
+    melde(conn_app, p, "plan", "05b", HEUTE.isoformat(),
+          [(1, "englisch", "ausfall_vertretung"), (2, "sport", "stattgefunden")], stufe=5)
+    c = app.test_client()
+    plan = lambda d: next(z for z in d["zeilen"] if z["erfassung"] == "plan")
+    assert plan(c.get("/api/v2/auswertung/gesamt").get_json())["quote"] == 0.5
+    assert plan(c.get("/api/v2/auswertung/gesamt?vertretung=stattgefunden").get_json())["quote"] == 0.0
+    assert c.get("/api/v2/auswertung/gesamt?vertretung=quatsch").status_code == 400
+    html = c.get("/auswertung/gesamt?vertretung=stattgefunden").get_data(as_text=True)
+    assert "Vertretung zählt als" in html and "vertretung=ausfall" in html
