@@ -76,7 +76,7 @@ Klassen, Tage oder Stunden.
 
 ## Weiterentwicklung
 
-Wünsche und offene Punkte: [docs/wuensche.md](docs/wuensche.md).
+Wünsche und offene Punkte stehen als [Issues](../../issues) auf GitHub.
 
 ## Entwicklung
 
