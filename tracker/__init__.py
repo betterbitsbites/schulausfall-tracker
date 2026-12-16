@@ -45,6 +45,10 @@ def create_app(overrides: dict | None = None) -> Flask:
     db.migrate(conn)
     conn.close()
     app.teardown_appcontext(db.close_db)
+    from .darstellung import zahl
+    app.add_template_filter(zahl, "zahl")
+    from .darstellung import BUNDESLAENDER, ERFASSUNG, gruppenname
+    app.jinja_env.globals.update(ERFASSUNG=ERFASSUNG, gruppenname=gruppenname, BUNDESLAENDER=BUNDESLAENDER)
     cli.register(app)
 
     from . import views_admin, views_api, views_public

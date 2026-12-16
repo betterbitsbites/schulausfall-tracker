@@ -1,0 +1,35 @@
+{% macro kacheln(k) %}
+<section class="kacheln" aria-label="Kennzahlen">
+{% for e in k.kennzahlen %}
+<div class="kachel haupt">
+  {% if e.je_klasse_tag is not none %}
+  <div class="wert">{{ e.je_klasse_tag|zahl(2) }}<span class="einheit"> Std.</span></div>
+  <div class="was">fallen je Klasse und Schultag aus</div>
+  {% else %}
+  <div class="wert">{{ e.ausfall_gesamt|zahl }}<span class="einheit"> Std.</span></div>
+  <div class="was">ausgefallen, ohne Bezugsgröße</div>
+  {% endif %}
+  <div class="bezug">{% if not e.klassen_tage %}Für diese Auswahl gibt es keine Bezugsgröße (Oberstufe: Kurse statt Klassen).{% else %}{% if e.quote is not none %}<b>{{ (e.quote * 100)|zahl(1) }} %</b> der geplanten Stunden · {% endif %}{{ e.ausfall_bezug|zahl }} Std. in {{ e.klassen_tage|zahl }} Klassen-Schultagen ({{ e.klassen }} Klassen an {{ e.schultage }} Schultagen){% if e.ohne_bezug_std > 0 and e.je_klasse_tag is not none %}; dazu {{ e.ohne_bezug_std|zahl }} Std. Oberstufe ohne Bezugsgröße{% endif %}{% endif %}</div>
+  <div class="quelle"><span class="marke-erfassung {{ e.kurz }}">{{ e.erfassung }}</span>{% if e.vorlaeufig %} <span class="vorlaeufig">vorläufig</span>{% endif %}</div>
+</div>
+{% endfor %}
+<div class="kachel">
+  <div class="wert">{{ k.ausfall_gesamt|zahl }}<span class="einheit"> Std.</span></div>
+  <div class="was">Unterricht ausgefallen</div>
+  {{ stapel(k.anteile) }}
+  <ul class="legende">{% for a in k.anteile %}<li><i class="{{ a.klasse }}"></i>{{ a.text }} <b>{{ a.anzahl|zahl }}</b>{% if k.ausfall_gesamt %} <span class="gedaempft">({{ (a.anteil * 100)|zahl }} %)</span>{% endif %}</li>{% endfor %}</ul>
+</div>
+<div class="kachel">
+  <div class="wert">{{ k.klassen_tage|zahl }}</div>
+  <div class="was">Klassen-Schultage ausgewertet</div>
+  <div class="bezug">Eine Klasse an einem Schultag, für den Daten vorliegen. Wochenenden, Ferien und Tage ohne Meldung zählen nicht.</div>
+</div>
+</section>
+{% endmacro %}
+
+{% macro stapel(anteile) %}
+<svg class="stapel" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="Anteile: {% for a in anteile %}{{ a.text }} {{ (a.anteil * 100)|zahl }} %{% if not loop.last %}, {% endif %}{% endfor %}">
+<rect class="spur" x="0" y="0" width="100" height="6"/>
+{% set ns = namespace(x=0) %}{% for a in anteile %}<rect class="{{ a.klasse }}" x="{{ ns.x }}" y="0" width="{{ a.anteil * 100 }}" height="6"/>{% set ns.x = ns.x + a.anteil * 100 %}{% endfor %}
+</svg>
+{% endmacro %}

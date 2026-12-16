@@ -1,13 +1,22 @@
 {% extends "base.html" %}
 {% from "_umschalter.html" import umschalter %}
+{% from "_kacheln.html" import kacheln as kacheln_m %}
+{% from "_balken.html" import balken as balken_m %}
 {% from "_tabelle.html" import tabelle %}
 {% block inhalt %}
-<h1>Unterrichtsausfall</h1>
-<p>Zeitraum {{ von.strftime("%d.%m.%Y") }} – {{ bis.strftime("%d.%m.%Y") }} · {{ teilnehmer }} teilnehmende Schulen</p>
-{% if zeilen|selectattr("vorlaeufig")|list %}
-<p class="hinweis">Werte aus Vertretungsplänen (vp) sind bis zum Ende des Halbjahres vorläufig.</p>
-{% endif %}
+<section class="einstieg">
+<h1>Wie viel Unterricht fällt aus?</h1>
+<p class="unter">{{ zeitraum_text[:1]|upper }}{{ zeitraum_text[1:] }} ({{ von.strftime("%d.%m.%Y") }} – {{ bis.strftime("%d.%m.%Y") }}) · <a href="/teilnehmer">{{ teilnehmer }} teilnehmende Schule{{ "" if teilnehmer == 1 else "n" }}</a></p>
+</section>
 {{ umschalter('/') }}
+{{ kacheln_m(kacheln) }}
+{% if zeilen|selectattr("vorlaeufig")|list %}
+<p class="hinweis">Werte aus Vertretungsplänen sind bis zum Ende des Halbjahres vorläufig.</p>
+{% endif %}
+<div class="zwei">
+<section class="karte"><h2>Verlauf nach Monat</h2>{{ balken_m(monate) }}</section>
+<section class="karte"><h2>Nach Stufe</h2>{{ balken_m(stufen) }}</section>
+</div>
+<p class="weiter"><a class="knopf" href="/auswertung/stufe">Weitere Auswertungen</a> <a href="/methodik">Wie gezählt wird</a></p>
 {{ tabelle(zeilen, "Bereich") }}
-<p><a href="/methodik">Wie gezählt wird</a></p>
 {% endblock %}

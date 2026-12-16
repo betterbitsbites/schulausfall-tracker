@@ -212,3 +212,34 @@ def test_vertretung_als_stattgefunden(conn):
     r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE, vertretung_als_ausfall=False), "plan")
     assert (r["soll"], r["ausfall_gesamt"], r["quote"], r["je_klasse_tag"]) == (5, 1, 0.2, 1.0)
     assert r["ausfall_vertretung"] == 1        # Spalte bleibt sichtbar
+
+
+def test_schultage_und_klassen_je_zeile(conn):
+    i = schule(conn)
+    verzeichnis(conn, "07a", "07b", "07c", "07d")
+    melde(conn, i, "vp", "07a", "2026-12-10", [(1, "englisch", "ausfall")])
+    melde(conn, i, "vp", "07b", "2026-12-11", [])
+    r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "vp")
+    assert r["klassen_tage"] == 8 and r["schultage"] == 2 and r["klassen"] == 4
+    p = schule(conn, "1111")
+    melde(conn, p, "plan", "05b", "2026-12-10", [(1, "englisch", "stattgefunden")], stufe=5)
+    r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "plan")
+    assert r["klassen_tage"] == 1 and r["schultage"] == 1 and r["klassen"] == 1
+    f = {z["gruppe"]: z for z in aw.kennzahlen(conn, VON, BIS, "fach", heute=HEUTE) if z["erfassung"] == "vp"}
+    assert f["englisch"]["schultage"] == 2
+
+
+def test_stufen_numerisch_sortiert(conn):
+    i = schule(conn)
+    for kl, st in (("10a", 10), ("05a", 5), ("Q1", 12), ("07a", 7)):
+        melde(conn, i, "plan", kl, "2026-12-10", [(1, "englisch", "ausfall")], stufe=st)
+    melde(conn, i, "plan", "X", "2026-12-10", [(1, "englisch", "ausfall")], stufe=None)
+    assert [z["gruppe"] for z in aw.kennzahlen(conn, VON, BIS, "stufe", heute=HEUTE)] == [5, 7, 10, 12, None]
+
+
+def test_schultage_sind_kalendertage_ueber_schulen(conn):
+    a, b = schule(conn), schule(conn, "1111")
+    for i in (a, b):
+        melde(conn, i, "plan", "07a", "2026-12-10", [(1, "englisch", "ausfall")])
+    r = eine(aw.kennzahlen(conn, VON, BIS, heute=HEUTE), "plan")
+    assert r["klassen_tage"] == 2 and r["schultage"] == 1 and r["klassen"] == 2

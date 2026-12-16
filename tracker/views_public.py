@@ -6,6 +6,7 @@ from datetime import date
 from flask import Blueprint, abort, current_app, jsonify, render_template, request
 
 from . import auswertung as aw
+from . import darstellung as ds
 from .db import get_db
 
 bp = Blueprint("public", __name__)
@@ -118,22 +119,52 @@ def _schulnamen() -> dict:
     return {f"{r[0]}/{r[1]}": r[2] for r in get_db().execute("select bundesland, kennung, name from schule")}
 
 
+def _vertretung_als_ausfall() -> bool:
+    return request.args.get("vertretung", "ausfall") != "stattgefunden"
+
+
+def _filter_chips(filter: dict, gewaehlt: dict, namen: dict) -> list[dict]:
+    """Gesetzte Filter lesbar, je mit Link, der nur diesen Filter entfernt."""
+    from urllib.parse import urlencode
+    chips = []
+    for k, v in filter.items():
+        rest = {a: b for a, b in gewaehlt.items() if a != k}
+        text = {"schule": lambda: f"Schule: {namen.get(v, v)}", "stufe": lambda: f"Stufe {v}",
+                "kreis": lambda: f"Kreis {v}", "bundesland": lambda: ds.BUNDESLAENDER.get(v, v),
+                "schulform": lambda: str(v).capitalize()}[k]()
+        chips.append({"text": text, "query": urlencode(rest)})
+    return chips
+
+
 @bp.get("/")
 def index():
     von, bis, _f, zeilen = _abfrage("gesamt")
-    return render_template("index.html", von=von, bis=bis, zeilen=zeilen,
-                           teilnehmer=len(aw.teilnehmer(get_db())))
+    *_, monate = _abfrage("monat")
+    *_, stufen = _abfrage("stufe")
+    va = _vertretung_als_ausfall()
+    return render_template("index.html", von=von, bis=bis, zeilen=zeilen, kacheln=ds.kacheln(zeilen, va),
+                           monate=ds.balken(monate, "monat", {}, va), stufen=ds.balken(stufen, "stufe", {}, va),
+                           teilnehmer=len(aw.teilnehmer(get_db())),
+                           zeitraum_text=ds.zeitraum_text(von, bis, date.today()))
 
 
 @bp.get("/auswertung/<gruppe>")
 def auswertung(gruppe):
     von, bis, filter, zeilen = _abfrage(gruppe)
+    *_, gesamt = _abfrage("gesamt")
     namen = _schulnamen() if gruppe == "schule" else {}
     gewaehlt = {k: v for k, v in request.args.items() if v != ""}
+    for alt in ("monat", "halbjahr"):          # alte Adressen: in die Auswahl „zeitraum“ übernehmen
+        if alt in gewaehlt:
+            gewaehlt["zeitraum"] = gewaehlt.pop(alt)
+    va = _vertretung_als_ausfall()
+    auswahl = zeitraeume(date.today())
     return render_template("auswertung.html", gruppe=gruppe, gruppen=GRUPPEN_TEXT, von=von, bis=bis,
                            filter=filter, zeilen=zeilen, namen=namen, gewaehlt=gewaehlt,
-                           schulen=_schulauswahl(), zeitraeume=zeitraeume(date.today()),
-                           stufen=range(5, 14))
+                           schulen=_schulauswahl(), zeitraeume=auswahl, stufen=range(5, 14),
+                           kacheln=ds.kacheln(gesamt, va), balken=ds.balken(zeilen, gruppe, namen, va),
+                           chips=_filter_chips(filter, gewaehlt, dict(_schulauswahl())),
+                           zeitraum_text=ds.zeitraum_text(von, bis, date.today()))
 
 
 @bp.get("/api/v2/auswertung/<gruppe>")

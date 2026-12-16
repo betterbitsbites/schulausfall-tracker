@@ -1,0 +1,25 @@
+{% macro balken(b, leer="Noch keine Daten in diesem Zeitraum.") %}
+{% if b.bloecke %}
+<ol class="balken">
+{% for g in b.bloecke %}
+<li><div class="name">{{ g.name }}</div>
+  {% for z in g.zeilen %}
+  <div class="zeile">
+    {% if z.ohne_bezug %}
+    <div class="ohne">{{ z.ausfall_gesamt|zahl }} Std. ausgefallen <span class="gedaempft">– ohne Bezugsgröße (Oberstufe: Kurse statt Klassen)</span></div>
+    {% else %}
+    <svg class="spur" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+      <rect class="hinter" x="0" y="0" width="100" height="10"/>
+      {% for t in z.teile %}<rect class="{{ t.klasse }}" x="{{ t.x }}" y="0" width="{{ t.breite }}" height="10"/>{% endfor %}
+    </svg>
+    <div class="wert"><b>{{ z.je_klasse_tag|zahl(2) }}</b> <span class="gedaempft">Std./Tag</span></div>
+    <div class="detail">{% if b.mehrere_arten %}<span class="marke-erfassung {{ z.kurz }}">{{ z.erfassung }}</span> {% endif %}{{ z.ausfall_bezug|zahl }} Std. in {{ z.klassen_tage|zahl }} Klassen-Schultagen{% if z.ohne_bezug_std > 0 %} (+ {{ z.ohne_bezug_std|zahl }} Oberstufe){% endif %}{% if z.quote is not none %} · Quote {{ (z.quote * 100)|zahl(1) }} %{% endif %}{% if z.vorlaeufig %} · <span class="vorlaeufig">vorläufig</span>{% endif %}</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</li>
+{% endfor %}
+</ol>
+<ul class="legende"><li><i class="ausfall"></i>ohne Ersatz</li><li><i class="ausfall_betreuung"></i>Betreuung</li>{% if request.args.get('vertretung') != 'stattgefunden' %}<li><i class="ausfall_vertretung"></i>Vertretung</li>{% endif %}<li class="gedaempft">Balken = ausgefallene Stunden je Klasse und Schultag</li></ul>
+{% else %}<p class="leer">{{ leer }}</p>{% endif %}
+{% endmacro %}

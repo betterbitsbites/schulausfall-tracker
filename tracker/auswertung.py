@@ -79,7 +79,7 @@ def _passt(tag, filter: dict) -> bool:
 
 
 def _neu() -> dict:
-    return {"schulen": set(), "klassen_tage": 0, "ausfall_bezug": 0, "bezug_vertretung": 0, **{k: 0 for k in ZAEHLER}}
+    return {"schulen": set(), "tage": set(), "klassen": set(), "klassen_tage": 0, "ausfall_bezug": 0, "bezug_vertretung": 0, **{k: 0 for k in ZAEHLER}}
 
 
 def _abschluss(gruppe, erfassung, a: dict, vorlaeufig: bool, vertretung_als_ausfall: bool = True) -> dict:
@@ -88,7 +88,8 @@ def _abschluss(gruppe, erfassung, a: dict, vorlaeufig: bool, vertretung_als_ausf
         a["ausfall_bezug"] -= a["bezug_vertretung"]
     schulen = len(a["schulen"])
     zeile = {"gruppe": gruppe, "erfassung": erfassung, "schulen": schulen, "_schulen": set(a["schulen"]),
-             "klassen_tage": a["klassen_tage"], **{k: a[k] for k in ZAEHLER},
+             "klassen_tage": a["klassen_tage"], "schultage": len(a["tage"]), "klassen": len(a["klassen"]),
+             **{k: a[k] for k in ZAEHLER},
              "ausfall_gesamt": ausfall_gesamt, "ausfall_bezug": a["ausfall_bezug"]}
     return _quoten(zeile, vorlaeufig)
 
@@ -159,6 +160,14 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
                 eintraege[k].append((r["stunde"], r["fach"], r["status"]))
     acc: dict[tuple, dict] = defaultdict(_neu)
     gesamt_je_erfassung: dict[str, int] = defaultdict(int)
+    bezug_je_erfassung: dict[str, dict] = defaultdict(lambda: {"tage": set(), "klassen": set()})
+
+    def bezug(a, t) -> None:
+        """Klassen-Tag in den Bezug aufnehmen: zählt Klassen-Tage, Schultage (Kalenderdaten) und Klassen."""
+        a["klassen_tage"] += 1
+        for ziel in (a, bezug_je_erfassung[t.get("erfassung", "vp")]):
+            ziel["tage"].add(t["datum"])
+            ziel["klassen"].add((t["bundesland"], t["kennung"], t["klasse"]))
 
     def zaehle(a, stunden: dict, im_bezug: bool) -> None:
         for status, teilweise in stunden.values():
@@ -173,6 +182,8 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
         im_bezug = e != "vp" or t["stufe"] is None or t["stufe"] <= 10
         if e != "vp":
             gesamt_je_erfassung[e] += 1
+            if gruppe == "fach":
+                bezug({"klassen_tage": 0, "tage": set(), "klassen": set()}, t)
         if gruppe == "fach":
             je_fach: dict[str, list] = defaultdict(list)
             for stunde, fach, status in eintraege[k]:
@@ -185,7 +196,7 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
         a = acc[(_gruppenwert(t, gruppe), e)]
         a["schulen"].add((t["bundesland"], t["kennung"]))
         if e != "vp":
-            a["klassen_tage"] += 1
+            bezug(a, t)
         zaehle(a, klassenstunden((s, st) for s, _f, st in eintraege[k]), im_bezug)
     for pseudo in _vp_klassen_tage(conn, von, bis, nur_frei, alle):
         if not _passt(pseudo, filter):
@@ -194,12 +205,20 @@ def kennzahlen(conn, von: date, bis: date, gruppe: str = "gesamt", filter: dict 
         if gruppe != "fach":
             a = acc[(_gruppenwert(pseudo, gruppe), "vp")]
             a["schulen"].add((pseudo["bundesland"], pseudo["kennung"]))
-            a["klassen_tage"] += 1
+            bezug(a, pseudo)
+        else:
+            bezug({"klassen_tage": 0, "tage": set(), "klassen": set()}, pseudo)
     if gruppe == "fach":
         for (_g, e), a in acc.items():
             a["klassen_tage"] = gesamt_je_erfassung[e]
+            a["tage"], a["klassen"] = bezug_je_erfassung[e]["tage"], bezug_je_erfassung[e]["klassen"]
     zeilen = [_abschluss(g, e, a, vorlaeufig, vertretung_als_ausfall) for (g, e), a in acc.items()]
-    return sorted(zeilen, key=lambda z: (str(z["gruppe"]), z["erfassung"]))
+    return sorted(zeilen, key=lambda z: (z["gruppe"] is None, _sortwert(z["gruppe"]), z["erfassung"]))
+
+
+def _sortwert(g) -> tuple:
+    """Zahlen (Stufen) numerisch vor Text, Text alphabetisch."""
+    return (0, g, "") if isinstance(g, int) else (1, 0, str(g))
 
 
 def oeffentlich(zeilen: list[dict]) -> list[dict]:

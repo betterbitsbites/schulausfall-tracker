@@ -1,10 +1,14 @@
 {% extends "base.html" %}
 {% block titel %}Wer macht mit?{% endblock %}
 {% block inhalt %}
-<h1>Wer macht mit?</h1>
-<table><thead><tr><th>Schule</th><th>Schulform</th><th>Kreis</th><th>Bundesland</th><th>Erfassung</th><th>seit</th><th class="zahl">Tage</th></tr></thead>
-<tbody>{% for s in schulen %}
-<tr><td>{{ s.name }}</td><td>{{ s.schulform }}</td><td>{{ s.kreis }}</td><td>{{ s.bundesland }}</td>
-<td>{{ s.erfassung|join(", ") }}</td><td>{{ s.seit }}</td><td class="zahl">{{ s.tage }}</td></tr>
-{% else %}<tr><td colspan="7">Noch keine freigeschalteten Schulen.</td></tr>{% endfor %}</tbody></table>
+<section class="einstieg"><h1>Wer macht mit?</h1>
+<p class="unter">{{ schulen|length }} freigeschaltete Schule{{ "" if schulen|length == 1 else "n" }}. Gemeldet wird von Eltern, die eine schulausfall-Instanz betreiben.</p></section>
+{% if schulen %}
+<ul class="schulen">{% for s in schulen %}
+<li class="karte"><div class="name">{{ s.name }}</div>
+<div class="gedaempft">{{ s.schulform|capitalize }} · Kreis {{ s.kreis }} · {{ BUNDESLAENDER.get(s.bundesland, s.bundesland) }}</div>
+<div class="fakten"><span><b>{{ s.tage|zahl }}</b> Tage gemeldet</span><span>seit {{ s.seit[8:10] }}.{{ s.seit[5:7] }}.{{ s.seit[:4] }}</span>
+{% for e in s.erfassung %}<span class="marke-erfassung {{ e }}">{{ ERFASSUNG.get(e, e) }}</span>{% endfor %}</div></li>
+{% endfor %}</ul>
+{% else %}<p class="leer">Noch keine freigeschalteten Schulen.</p>{% endif %}
 {% endblock %}

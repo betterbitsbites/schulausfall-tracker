@@ -1,22 +1,29 @@
 {% extends "base.html" %}
-{% from "_tabelle.html" import tabelle %}
 {% from "_umschalter.html" import umschalter %}
+{% from "_kacheln.html" import kacheln as kacheln_m %}
+{% from "_balken.html" import balken as balken_m %}
+{% from "_tabelle.html" import tabelle %}
 {% block titel %}Auswertung nach {{ gruppen[gruppe] }}{% endblock %}
 {% block inhalt %}
+<section class="einstieg">
 <h1>Auswertung nach {{ gruppen[gruppe] }}</h1>
-<p>{% for g, t in gruppen.items() %}<a href="/auswertung/{{ g }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}">{{ t }}</a> {% endfor %}</p>
-<p>Zeitraum {{ von.strftime("%d.%m.%Y") }} – {{ bis.strftime("%d.%m.%Y") }}{% if filter %} · Filter: {% for k, v in filter.items() %}{{ k }} = {{ v }} {% endfor %}{% endif %}</p>
+<p class="unter">{{ zeitraum_text }} ({{ von.strftime("%d.%m.%Y") }} – {{ bis.strftime("%d.%m.%Y") }})</p>
+</section>
+<nav class="reiter" aria-label="Auswertung nach">{% for g, t in gruppen.items() %}<a href="/auswertung/{{ g }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}"{% if g == gruppe %} aria-current="page"{% endif %}>{{ t }}</a>{% endfor %}</nav>
 <form method="get" class="auswahl">
-<label>Zeitraum <select name="zeitraum"><option value="">laufendes Halbjahr</option>
+<label><span>Zeitraum</span><select name="zeitraum"><option value="">laufendes Halbjahr</option>
 {% for v, t in zeitraeume %}<option value="{{ v }}"{% if gewaehlt.zeitraum == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-<label>Schule <select name="schule"><option value="">alle</option>
+<label><span>Schule</span><select name="schule"><option value="">alle</option>
 {% for v, t in schulen %}<option value="{{ v }}"{% if gewaehlt.schule == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
-<label>Stufe <select name="stufe"><option value="">alle</option>
+<label><span>Stufe</span><select name="stufe"><option value="">alle</option>
 {% for st in stufen %}<option value="{{ st }}"{% if gewaehlt.stufe == st|string %} selected{% endif %}>{{ st }}</option>{% endfor %}</select></label>
-{% if gewaehlt.vertretung %}<input type="hidden" name="vertretung" value="{{ gewaehlt.vertretung }}">{% endif %}
-<button>Anzeigen</button>
+{% for k in ('vertretung', 'kreis', 'bundesland', 'schulform') %}{% if gewaehlt[k] %}<input type="hidden" name="{{ k }}" value="{{ gewaehlt[k] }}">{% endif %}{% endfor %}
+<noscript><button>Anzeigen</button></noscript>
 </form>
+{% if chips %}<p class="chips">{% for c in chips %}<a href="?{{ c.query }}" title="Filter entfernen">{{ c.text }} <span aria-hidden="true">×</span></a>{% endfor %}</p>{% endif %}
 {{ umschalter('/auswertung/' ~ gruppe) }}
-{{ tabelle(zeilen, gruppen[gruppe], namen) }}
-<p><a href="/api/v2/auswertung/{{ gruppe }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}">Als JSON</a></p>
+{{ kacheln_m(kacheln) }}
+<section class="karte"><h2>Nach {{ gruppen[gruppe] }}</h2>{{ balken_m(balken) }}</section>
+{{ tabelle(zeilen, gruppen[gruppe], namen, gruppe) }}
+<p class="klein"><a href="/api/v2/auswertung/{{ gruppe }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}">Als JSON</a></p>
 {% endblock %}

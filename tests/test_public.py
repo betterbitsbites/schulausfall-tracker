@@ -145,3 +145,51 @@ def test_umschalter_vertretung(app, conn_app):
     assert c.get("/api/v2/auswertung/gesamt?vertretung=quatsch").status_code == 400
     html = c.get("/auswertung/gesamt?vertretung=stattgefunden").get_data(as_text=True)
     assert "Vertretung zählt als" in html and "vertretung=ausfall" in html
+
+
+def test_neues_layout_kacheln_balken_ohne_inline(client_mit_daten):
+    html = client_mit_daten.get("/auswertung/stufe").get_data(as_text=True)
+    assert 'class="kacheln"' in html and 'class="balken"' in html
+    assert "Klassen-Schultage" in html and "Stufe 5" in html
+    assert "style=" not in html and "<script>" not in html        # CSP: keine Inline-Stile/-Skripte
+    assert 'src="/static/auswahl.js"' in html and "<noscript><button>" in html
+
+
+def test_filter_zeigt_schulnamen(client_mit_daten):
+    html = client_mit_daten.get("/auswertung/stufe?schule=DE-HE/9999").get_data(as_text=True)
+    assert "Schule: Musterschule" in html and "schule = DE-HE" not in html
+
+
+def test_startseite_verlauf_und_stufen(client_mit_daten):
+    html = client_mit_daten.get("/").get_data(as_text=True)
+    assert "Verlauf nach Monat" in html and "Nach Stufe" in html
+
+
+def test_zahl_deutsch():
+    from tracker.darstellung import zahl
+    assert zahl(1234.5, 2) == "1.234,50" and zahl(None) == "–" and zahl(0.9, 2) == "0,90"
+
+
+def test_chip_zeigt_keine_namen_nicht_freigeschalteter_schulen(client_mit_daten, conn_app):
+    from .test_auswertung import schule
+    schule(conn_app, "7777", frei=False)
+    conn_app.execute("update schule set name='Geheimschule' where kennung='7777'")
+    conn_app.commit()
+    html = client_mit_daten.get("/auswertung/stufe?schule=DE-HE/7777").get_data(as_text=True)
+    assert "Geheimschule" not in html
+
+
+def test_zeitraum_beschriftung_aus_monat_und_halbjahr(client_mit_daten):
+    html = client_mit_daten.get("/auswertung/stufe?monat=2025-09").get_data(as_text=True)
+    assert "September 2025" in html and "laufendes Halbjahr (" not in html
+    assert 'value="2025-09" selected' in html or "2025-09" in html
+    html = client_mit_daten.get("/?halbjahr=2025-2").get_data(as_text=True)
+    assert "2. Halbjahr 2025/26" in html
+
+
+def test_kachel_ohne_bezug_ohne_nullsatz(client_mit_daten, conn_app):
+    from .test_auswertung import melde
+    iid = conn_app.execute("select id from instanz limit 1").fetchone()[0]
+    melde(conn_app, iid, "vp", "Q1", HEUTE.isoformat(), [(1, "englisch", "ausfall")], stufe=12)
+    html = client_mit_daten.get("/auswertung/stufe?stufe=12").get_data(as_text=True)
+    assert "in 0 Klassen-Schultagen" not in html

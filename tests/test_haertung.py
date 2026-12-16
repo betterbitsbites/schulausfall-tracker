@@ -129,9 +129,10 @@ def test_auswertung_cache(client, monkeypatch):
     echt = views_public.aw.kennzahlen
     monkeypatch.setattr(views_public.aw, "kennzahlen", lambda *a, **k: aufrufe.append(1) or echt(*a, **k))
     client.get("/")
+    erste = len(aufrufe)          # Startseite: gesamt, Monat, Stufe
     client.get("/")
     client.get("/api/v2/auswertung/gesamt")
-    assert len(aufrufe) == 1
+    assert erste == 3 and len(aufrufe) == erste
 
 
 def test_admin_netze_als_text_wird_abgewiesen(tmp_path):

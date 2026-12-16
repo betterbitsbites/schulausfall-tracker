@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% block titel %}Methodik{% endblock %}
+{% block titel %}Methodik</div>
+{% endblock %}
 {% block inhalt %}
-<h1>Wie gezählt wird</h1>
+<section class="einstieg"><h1>Wie gezählt wird</h1></section>
+<div class="text">
 <p>Die Zahlen stammen aus lokalen schulausfall-Instanzen, die Stunden- und Vertretungspläne automatisch auswerten.
 Eingaben von Hand gibt es nur über die manuelle Erfassung einer Instanz; sie werden getrennt ausgewiesen.</p>
 <h2>Erfassungsarten</h2>
@@ -13,6 +15,11 @@ Ausfallstunden je Klasse und Schultag: Ausfälle geteilt durch geprüfte Schulta
 (bis Stufe 10, aus allen im Schuljahr im Plan aufgetauchten Klassen). Die Werte sind bis zum Ende des Halbjahres vorläufig.
 Oberstufe nur als absolute Zahl.</li>
 </ul>
+<h2 id="klassen-schultag">Klassen-Schultag</h2>
+<p>Die Hauptzahl ist „ausgefallene Stunden je Klasse und Schultag“. Ein Klassen-Schultag ist eine Klasse an einem
+Schultag, für den Daten vorliegen. Beispiel: 7 Klassen an 5 Schultagen sind 35 Klassen-Schultage; fielen dabei
+52 Stunden aus, sind das 1,49 Stunden je Klasse und Schultag. Wochenenden, Ferien und Tage ohne Meldung zählen
+nicht mit, die Zahl hängt also nicht davon ab, wie viele Kalendertage der Zeitraum hat.</p>
 <h2>Kategorien</h2>
 <ul>
 <li><b>ohne Ersatz</b> (ausfall): kein Unterricht, keine Lehrkraft, z. B. Entfall, Eigenverantwortliches Arbeiten.</li>
@@ -39,4 +46,5 @@ die Daten vorlagen, gehen ein; fehlende Tage gelten als unbekannt.</p>
 <h2>Datenschutz</h2>
 <p>Der Tracker kennt keine Schülerinnen, Schüler oder Lehrkräfte. Öffentlich gibt es nur Monate und Halbjahre,
 auch je Schule, Stufe und Fach, aber nie einzelne Klassen, Tage oder Stunden.</p>
+</div>
 {% endblock %}

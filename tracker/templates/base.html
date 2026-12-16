@@ -3,12 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>{% block titel %}Schulausfall-Tracker{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="{{ url_for('static', filename='auswahl.js') }}" defer></script>
 </head>
 <body>
-<nav><a href="/">Übersicht</a><a href="/auswertung/schulform">Auswertungen</a><a href="/teilnehmer">Wer macht mit?</a><a href="/methodik">Methodik</a>{% if admin_menue %}<a href="/admin">Verwaltung</a>{% endif %}</nav>
-<main>{% block inhalt %}{% endblock %}</main>
-<footer><a href="/methodik">Methodik</a><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="https://github.com/betterbitsbites/schulausfall-tracker">Quelltext</a></footer>
+<header class="kopf"><div class="breite">
+<a class="marke" href="/"><span class="punkt" aria-hidden="true"></span>Schulausfall-Tracker</a>
+{% set pfad = request.path %}
+<nav aria-label="Hauptmenü">
+<a href="/"{% if pfad == '/' %} aria-current="page"{% endif %}>Übersicht</a>
+<a href="/auswertung/stufe"{% if pfad.startswith('/auswertung') %} aria-current="page"{% endif %}>Auswertungen</a>
+<a href="/teilnehmer"{% if pfad == '/teilnehmer' %} aria-current="page"{% endif %}>Wer macht mit?</a>
+<a href="/methodik"{% if pfad == '/methodik' %} aria-current="page"{% endif %}>Methodik</a>
+{% if admin_menue %}<a href="/admin"{% if pfad.startswith('/admin') %} aria-current="page"{% endif %}>Verwaltung</a>{% endif %}
+</nav></div></header>
+<main class="breite">{% block inhalt %}{% endblock %}</main>
+<footer class="fuss"><div class="breite"><a href="/methodik">Methodik</a><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a><a href="https://github.com/betterbitsbites/schulausfall-tracker">Quelltext</a></div></footer>
 </body>
 </html>
