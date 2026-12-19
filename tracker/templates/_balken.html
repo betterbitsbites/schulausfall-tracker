@@ -13,6 +13,7 @@
       {% for t in z.teile %}<rect class="{{ t.klasse }}" x="{{ t.x }}" y="0" width="{{ t.breite }}" height="10"/>{% endfor %}
     </svg>
     <div class="wert"><b>{{ z.je_klasse_tag|zahl(2) }}</b> <span class="gedaempft">Std./Tag</span></div>
+    {% if z.teile|sum(attribute='anzahl') %}<div class="anteile">{% for t in z.teile %}{% if t.anzahl %}<span><i class="{{ t.klasse }}"></i>{{ t.text }} {{ (t.anteil * 100)|zahl }} %</span>{% endif %}{% endfor %}</div>{% endif %}
     <div class="detail">{% if b.mehrere_arten %}<span class="marke-erfassung {{ z.kurz }}">{{ z.erfassung }}</span> {% endif %}{{ z.ausfall_bezug|zahl }} Std. in {{ z.klassen_tage|zahl }} Klassen-Schultagen{% if z.ohne_bezug_std > 0 %} (+ {{ z.ohne_bezug_std|zahl }} Oberstufe){% endif %}{% if z.quote is not none %} · Quote {{ (z.quote * 100)|zahl(1) }} %{% endif %}{% if z.vorlaeufig %} · <span class="vorlaeufig">vorläufig</span>{% endif %}</div>
     {% endif %}
   </div>

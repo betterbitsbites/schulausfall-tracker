@@ -193,3 +193,8 @@ def test_kachel_ohne_bezug_ohne_nullsatz(client_mit_daten, conn_app):
     melde(conn_app, iid, "vp", "Q1", HEUTE.isoformat(), [(1, "englisch", "ausfall")], stufe=12)
     html = client_mit_daten.get("/auswertung/stufe?stufe=12").get_data(as_text=True)
     assert "in 0 Klassen-Schultagen" not in html
+
+
+def test_balken_zeigen_prozentanteile(client_mit_daten):
+    html = client_mit_daten.get("/auswertung/stufe").get_data(as_text=True)
+    assert 'class="anteile"' in html and "ohne Ersatz 100 %" in html

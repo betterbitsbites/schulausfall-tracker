@@ -93,6 +93,10 @@ ol.balken .name { font-weight:600; margin-bottom:.2rem; }
 .zeile svg.spur { width:100%; height:.85rem; border-radius:6px; overflow:hidden; display:block; }
 .zeile .wert { font-variant-numeric:tabular-nums; white-space:nowrap; font-size:.95rem; }
 .zeile .detail { grid-column:1 / -1; font-size:.8rem; color:var(--gedaempft); margin-top:.15rem; }
+.zeile .anteile { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:.1rem .8rem; font-size:.8rem; margin-top:.2rem; font-variant-numeric:tabular-nums; }
+.zeile .anteile i { display:inline-block; width:.55rem; height:.55rem; border-radius:2px; margin-right:.3rem; }
+.zeile .anteile i.ausfall { background:var(--ausfall); } .zeile .anteile i.ausfall_betreuung { background:var(--betreuung); }
+.zeile .anteile i.ausfall_vertretung { background:var(--vertretung); }
 .zeile .ohne { grid-column:1 / -1; font-size:.92rem; }
 
 .hinweis { background:var(--warn-bg); color:var(--warn-fg); padding:.6rem .8rem; border-radius:10px; font-size:.92rem; }
