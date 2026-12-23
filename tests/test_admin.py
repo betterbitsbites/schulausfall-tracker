@@ -136,3 +136,31 @@ def test_alte_sitzung_ohne_zeitstempel_gilt_nicht(client, conn_app, app):
     with client.session_transaction() as s:
         s["admin"] = True  # wie vor dieser Version angelegt
     assert client.get("/admin").status_code == 302
+
+
+def _widerspruch(conn, wid, datum="2026-12-01"):
+    conn.execute("insert into widerspruch(id, bundesland, kennung, klasse, datum, instanz_a, instanz_b, erkannt_am) "
+                 "values (?,'DE-HE','9999','07b',?,'aaaaaaaa-1','bbbbbbbb-2','2026-12-02T10:00:00')", (wid, datum))
+    conn.commit()
+
+
+def test_widerspruch_erledigt_und_wieder_offen(client_admin, conn_app):
+    _widerspruch(conn_app, 1)
+    _widerspruch(conn_app, 2, "2026-12-03")
+    assert "2026-12-01" in client_admin.get("/admin").get_data(as_text=True)
+    client_admin.post("/admin/widerspruch/erledigt", data={"id": "1"})
+    html = client_admin.get("/admin").get_data(as_text=True)
+    assert "2026-12-01" not in html and "2026-12-03" in html and "auch 1 erledigte zeigen" in html
+    html = client_admin.get("/admin?widersprueche=alle").get_data(as_text=True)
+    assert "2026-12-01" in html and "wieder öffnen" in html
+    client_admin.post("/admin/widerspruch/erledigt", data={"id": "1", "rueckgaengig": "1"})
+    assert conn_app.execute("select erledigt_am from widerspruch where id=1").fetchone()[0] is None
+    client_admin.post("/admin/widerspruch/erledigt", data={"id": "alle"})
+    assert conn_app.execute("select count(*) from widerspruch where erledigt_am is null").fetchone()[0] == 0
+    assert client_admin.post("/admin/widerspruch/erledigt", data={"id": "x"}).status_code == 400
+
+
+def test_widerspruch_erledigt_braucht_admin(client, conn_app):
+    _widerspruch(conn_app, 1)
+    client.post("/admin/widerspruch/erledigt", data={"id": "1"})
+    assert conn_app.execute("select erledigt_am from widerspruch").fetchone()[0] is None

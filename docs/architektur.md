@@ -147,7 +147,7 @@ Kennzahlen:
 ## Verwaltung
 
 Anmeldungen freigeben, sperren, löschen; je Instanz letzte Meldung, Abdeckung, Fehlerzähler;
-Widerspruchsliste; Backup herunterladen.
+Widerspruchsliste (offene; einzeln oder alle als erledigt markieren, wieder öffnen); Backup herunterladen.
 
 ## Umzug
 

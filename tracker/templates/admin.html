@@ -27,10 +27,19 @@
 {% else %}<tr><td colspan="8">Keine Instanzen.</td></tr>{% endfor %}
 </tbody></table></div>
 <h2>Widersprüche</h2>
-<div class="rollen"><table><thead><tr><th>erkannt</th><th>Schule</th><th>Klasse</th><th>Datum</th><th>Instanzen</th></tr></thead><tbody>
+<p>{% if alle_widersprueche %}Alle (auch erledigte) · <a href="{{ url_for('admin.uebersicht') }}">nur offene</a>
+{% else %}Offene{% if erledigte_widersprueche %} · <a href="{{ url_for('admin.uebersicht', widersprueche='alle') }}">auch {{ erledigte_widersprueche }} erledigte zeigen</a>{% endif %}{% endif %}
+{% if widersprueche|selectattr('erledigt_am', 'none')|list %}
+<form method="post" action="{{ url_for('admin.widerspruch_erledigt') }}" class="inline"><input type="hidden" name="id" value="alle">
+{% if alle_widersprueche %}<input type="hidden" name="alle" value="1">{% endif %}<button>Alle offenen erledigt</button></form>{% endif %}</p>
+<div class="rollen"><table><thead><tr><th>erkannt</th><th>Schule</th><th>Klasse</th><th>Datum</th><th>Instanzen</th><th></th></tr></thead><tbody>
 {% for w in widersprueche %}
 <tr><td>{{ w.erkannt_am[:16] }}</td><td>{{ w.name }}</td><td>{{ w.klasse }}</td><td>{{ w.datum }}</td>
-<td>{{ w.instanz_a[:8] }} / {{ w.instanz_b[:8] }}</td></tr>
-{% else %}<tr><td colspan="5">Keine.</td></tr>{% endfor %}
+<td>{{ w.instanz_a[:8] }} / {{ w.instanz_b[:8] }}</td>
+<td><form method="post" action="{{ url_for('admin.widerspruch_erledigt') }}"><input type="hidden" name="id" value="{{ w.id }}">
+{% if alle_widersprueche %}<input type="hidden" name="alle" value="1">{% endif %}
+{% if w.erledigt_am %}<small>erledigt {{ w.erledigt_am[:10] }}</small> <button name="rueckgaengig" value="1">wieder öffnen</button>
+{% else %}<button>erledigt</button>{% endif %}</form></td></tr>
+{% else %}<tr><td colspan="6">Keine.</td></tr>{% endfor %}
 </tbody></table></div>
 {% endblock %}

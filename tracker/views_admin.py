@@ -98,14 +98,18 @@ def uebersicht():
         select i.*, s.name, (select count(distinct datum) from meldung_tag t where t.instanz_id = i.id) as tage
         from instanz i left join schule s on s.bundesland = i.bundesland and s.kennung = i.kennung
         order by case i.status when 'wartend' then 0 when 'frei' then 1 else 2 end, i.angemeldet_am""").fetchall()
-    widersprueche = conn.execute("""
+    alle = request.args.get("widersprueche") == "alle"
+    widersprueche = conn.execute(f"""
         select w.*, s.name from widerspruch w
         left join schule s on s.bundesland = w.bundesland and s.kennung = w.kennung
+        {'' if alle else 'where w.erledigt_am is null'}
         order by w.erkannt_am desc limit 200""").fetchall()
+    erledigt = conn.execute("select count(*) from widerspruch where erledigt_am is not null").fetchone()[0]
     from .zugang import geteilt
     from . import mail
     return render_template("admin.html", instanzen=liste, widersprueche=widersprueche, status=STATUS,
-                           mail_aktiv=mail.aktiv(current_app.config),
+                           mail_aktiv=mail.aktiv(current_app.config), alle_widersprueche=alle,
+                           erledigte_widersprueche=erledigt,
                            geteilt=geteilt(conn))
 
 
@@ -128,6 +132,25 @@ def status(iid):
         return redirect(url_for("admin.uebersicht"))
     instanzen.setze_status(get_db(), iid, neu)
     return redirect(url_for("admin.uebersicht"))
+
+
+@bp.post("/widerspruch/erledigt")
+@admin_required
+def widerspruch_erledigt():
+    """Einen (id) oder alle offenen Widersprüche als erledigt markieren; rueckgaengig=1 öffnet wieder."""
+    conn = get_db()
+    jetzt = datetime.now().isoformat(timespec="seconds")
+    wid = request.form.get("id", "")
+    with conn:
+        if request.form.get("rueckgaengig") and wid.isdigit():
+            conn.execute("update widerspruch set erledigt_am=null where id=?", (int(wid),))
+        elif wid.isdigit():
+            conn.execute("update widerspruch set erledigt_am=? where id=? and erledigt_am is null", (jetzt, int(wid)))
+        elif wid == "alle":
+            conn.execute("update widerspruch set erledigt_am=? where erledigt_am is null", (jetzt,))
+        else:
+            abort(400)
+    return redirect(url_for("admin.uebersicht", **({"widersprueche": "alle"} if request.form.get("alle") else {})))
 
 
 @bp.post("/instanz/<iid>/bestaetigung")
