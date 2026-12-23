@@ -142,3 +142,60 @@ def test_meldung_begrenzung(client_mit_instanz, monkeypatch):
     for _ in range(2):
         assert senden(client, token, meldung(iid)).status_code == 200
     assert senden(client, token, meldung(iid)).status_code == 429
+
+
+# --- eine Klasse nie unter zwei Schreibweisen (schulausfall #5) ---
+
+def test_klassenname_wird_vereinheitlicht(client_mit_instanz, conn_app):
+    client, token, iid = client_mit_instanz
+    assert senden(client, token, meldung(iid, klasse="7d")).status_code == 200
+    senden(client, token, meldung(iid, klasse="07D", tage=[{"datum": D1, "stunden": []}]))
+    assert {r[0] for r in conn_app.execute("select distinct klasse from meldung_tag")} == {"07d"}
+    assert {r[0] for r in conn_app.execute("select name from klasse")} == {"07d"}
+    # die zweite Meldung ersetzt den Tag der ersten (gleiche Klasse)
+    assert conn_app.execute("select count(*) from meldung_stunde where datum=?", (D1,)).fetchone()[0] == 0
+
+
+def test_zwei_schreibweisen_in_einer_meldung_zusammengefuehrt(client_mit_instanz, conn_app):
+    client, token, iid = client_mit_instanz
+    m = meldung(iid, klasse="9a", tage=[{"datum": D1, "stunden": [
+        {"stunde": 1, "fach": "deutsch", "status": "ausfall"}]}])
+    m["klassen"].append({"name": "09a", "stufe": 9, "schuljahr": schuljahr(HEUTE), "tage": [
+        {"datum": D1, "stunden": [{"stunde": 2, "fach": "chemie", "status": "ausfall"}]}]})
+    assert senden(client, token, m).status_code == 200
+    rows = conn_app.execute("select klasse, stunde from meldung_stunde order by stunde").fetchall()
+    assert [tuple(r) for r in rows] == [("09a", 1), ("09a", 2)]
+
+
+def test_andere_namen_bleiben(client_mit_instanz, conn_app):
+    client, token, iid = client_mit_instanz
+    senden(client, token, meldung(iid, klasse="Q1"))
+    assert {r[0] for r in conn_app.execute("select distinct klasse from meldung_tag")} == {"Q1"}
+
+
+def test_migration_fuehrt_alte_schreibweisen_zusammen(tmp_path):
+    from tracker import db
+    c = db.connect(str(tmp_path / "t.db"))
+    c.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)")
+    c.executescript("BEGIN;" + db._migrations()[0][1] + ";INSERT INTO schema_version VALUES (1);COMMIT;")
+    c.execute("insert into instanz(id, token_hash, status, bundesland, kennung, angemeldet_am) "
+              "values ('i1','h','frei','DE-HE','9999','2026-12-01')")
+    c.execute("insert into schule(bundesland, kennung, name, kreis, schulform) "
+              "values ('DE-HE','9999','S','06999','gymnasium')")
+    for name in ("9a", "09a", "7B", "Q1"):
+        c.execute("insert into klasse values ('DE-HE','9999','2026/27',?,null)", (name,))
+    # 9a am 10.12. (älter) und 09a am 10.12. (neuer): 09a bleibt; 9a am 11.12. wird umbenannt
+    rows = [("9a", "2026-12-10", "2026-12-10T08:00"), ("09a", "2026-12-10", "2026-12-10T09:00"),
+            ("9a", "2026-12-11", "2026-12-11T08:00"), ("7B", "2026-12-11", "2026-12-11T08:00")]
+    for k, d, z in rows:
+        c.execute("insert into meldung_tag values ('i1','DE-HE','9999',?,?,'plan',null,?)", (k, d, z))
+        c.execute("insert into meldung_stunde values ('i1','DE-HE','9999',?,?,1,'deutsch','ausfall',null)", (k, d))
+    c.commit()
+    db.migrate(c)
+    tage = sorted(tuple(r) for r in c.execute("select klasse, datum, empfangen_am from meldung_tag"))
+    assert tage == [("07b", "2026-12-11", "2026-12-11T08:00"), ("09a", "2026-12-10", "2026-12-10T09:00"),
+                    ("09a", "2026-12-11", "2026-12-11T08:00")]
+    assert sorted(tuple(r) for r in c.execute("select klasse, datum from meldung_stunde")) == \
+        [("07b", "2026-12-11"), ("09a", "2026-12-10"), ("09a", "2026-12-11")]
+    assert sorted(r[0] for r in c.execute("select name from klasse")) == ["07b", "09a", "Q1"]
+    assert c.execute("PRAGMA foreign_key_check").fetchall() == []

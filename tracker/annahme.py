@@ -16,6 +16,38 @@ def stufe_aus_name(name: str) -> int | None:
     return int(m.group()) if m and 1 <= int(m.group()) <= 13 else None
 
 
+_STUFE_BUCHSTABE = re.compile(r"0*(\d{1,2})([A-Za-z])")
+
+
+def klassenname(name: str) -> str:
+    """Einheitliche Schreibweise: Stufe zweistellig, Buchstabe klein („9a“, „9A“ → „09a“); andere Namen
+    („Q1“, „R7“, „05/1“) unverändert. Gleich wie `klassenname_v2` in schulausfall."""
+    name = name.strip()
+    m = _STUFE_BUCHSTABE.fullmatch(name)
+    return f"{int(m[1]):02d}{m[2].lower()}" if m and 1 <= int(m[1]) <= 13 else name
+
+
+def vereinheitlichen(meldung: dict, abgelehnt: list[dict]) -> tuple[dict, list[dict]]:
+    """Klassennamen vereinheitlichen; dieselbe Klasse unter zwei Schreibweisen wird zusammengeführt."""
+    m = dict(meldung)
+    if m.get("klassenverzeichnis"):
+        kv = m["klassenverzeichnis"]
+        m["klassenverzeichnis"] = dict(kv, klassen=list(dict.fromkeys(klassenname(n) for n in kv["klassen"])))
+    zusammen: dict[str, dict] = {}
+    for k in m["klassen"]:
+        name = klassenname(k["name"])
+        ziel = zusammen.setdefault(name, dict(k, name=name, tage=[]))
+        tage = {t["datum"]: t for t in ziel["tage"]}
+        for t in k["tage"]:
+            if t["datum"] in tage:
+                tage[t["datum"]]["stunden"] = tage[t["datum"]]["stunden"] + t["stunden"]
+            else:
+                ziel["tage"].append(dict(t, stunden=list(t["stunden"])))
+    m["klassen"] = list(zusammen.values())
+    return m, [dict(a, klasse=klassenname(a["klasse"])) if isinstance(a.get("klasse"), str) else a
+               for a in abgelehnt]
+
+
 def _klasse_ergaenzen(conn, bl, kennung, sj, name, stufe) -> None:
     conn.execute("insert into klasse(bundesland, kennung, schuljahr, name, stufe) values (?,?,?,?,?) "
                  "on conflict do update set stufe=coalesce(excluded.stufe, klasse.stufe)",
@@ -52,6 +84,7 @@ def _widersprueche(conn, iid, bl, kennung, klasse, datum, jetzt) -> None:
 def speichern(conn: sqlite3.Connection, instanz, meldung: dict, abgelehnt: list[dict],
               jetzt: datetime) -> int:
     """Speichert eine geprüfte Meldung; Tage aus `abgelehnt` werden übersprungen."""
+    meldung, abgelehnt = vereinheitlichen(meldung, abgelehnt)
     iid, erfassung, s = instanz["id"], meldung["erfassung"], meldung["schule"]
     bl, kennung = s["bundesland"], s["kennung"]
     zeit = jetzt.isoformat(timespec="seconds")
