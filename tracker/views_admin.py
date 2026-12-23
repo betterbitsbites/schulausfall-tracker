@@ -1,6 +1,6 @@
 import ipaddress
 import sqlite3
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlparse
 
@@ -45,10 +45,19 @@ def _vorher():
         abort(403)
 
 
+SITZUNG_MAX = timedelta(hours=8)  # spätestens dann neu anmelden, auch bei laufender Nutzung
+
+
 def admin_required(f):
     @wraps(f)
     def wrapper(*a, **kw):
-        if not session.get("admin"):
+        seit = session.get("seit")
+        try:
+            abgelaufen = seit is None or datetime.now(timezone.utc) - datetime.fromisoformat(seit) > SITZUNG_MAX
+        except (TypeError, ValueError):
+            abgelaufen = True
+        if not session.get("admin") or abgelaufen:
+            session.clear()
             return redirect(url_for("admin.login"))
         return f(*a, **kw)
     return wrapper
@@ -69,7 +78,9 @@ def login():
     if pw_hash is None or not check_password_hash(pw_hash, request.form.get("passwort", "")):
         return render_template("admin_login.html", ohne_passwort=pw_hash is None, fehler="Falsches Passwort."), 403
     session.clear()
+    session.permanent = True  # Cookie läuft nach PERMANENT_SESSION_LIFETIME ohne Nutzung ab
     session["admin"] = True
+    session["seit"] = datetime.now(timezone.utc).isoformat()
     return redirect(url_for("admin.uebersicht"))
 
 

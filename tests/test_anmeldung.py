@@ -95,3 +95,26 @@ def test_begrenzung_fenster():
     assert all(begrenzung.erlaubt("k", 2, 3600, jetzt=t) for t in (0, 1))
     assert not begrenzung.erlaubt("k", 2, 3600, jetzt=2)
     assert begrenzung.erlaubt("k", 2, 3600, jetzt=3601)
+
+
+def test_begrenzung_hat_obergrenze(monkeypatch):
+    begrenzung.leeren()
+    monkeypatch.setattr(begrenzung, "MAX_SCHLUESSEL", 50)
+    for i in range(500):
+        assert begrenzung.erlaubt(f"ip:{i}", 5, 3600, jetzt=float(i))
+    assert begrenzung.anzahl_schluessel() <= 50
+    # zuletzt benutzte Schlüssel bleiben begrenzt
+    assert all(begrenzung.erlaubt("ip:499", 5, 3600, jetzt=500.0) for _ in range(4))
+    assert not begrenzung.erlaubt("ip:499", 5, 3600, jetzt=500.0)
+
+
+def test_begrenzung_raeumt_abgelaufene_zuerst(monkeypatch):
+    begrenzung.leeren()
+    monkeypatch.setattr(begrenzung, "MAX_SCHLUESSEL", 10)
+    for i in range(10):  # füllt alles, Fenster 10 s: bei t=1000 längst abgelaufen
+        begrenzung.erlaubt(f"alt:{i}", 2, 10, jetzt=float(i))
+    for _ in range(2):  # gesperrt; beim Überlauf werden die abgelaufenen entfernt, nicht dieser
+        begrenzung.erlaubt("aktiv", 2, 3600, jetzt=1000.0)
+    begrenzung.erlaubt("neu", 2, 10, jetzt=1001.0)
+    assert begrenzung.anzahl_schluessel() == 2
+    assert not begrenzung.erlaubt("aktiv", 2, 3600, jetzt=1002.0)  # Sperre nicht vergessen

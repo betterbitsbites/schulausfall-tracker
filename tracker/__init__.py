@@ -1,5 +1,6 @@
 import ipaddress
 import logging
+from datetime import timedelta
 
 from flask import Flask, request
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -38,6 +39,7 @@ def create_app(overrides: dict | None = None) -> Flask:
     app.config["PREFERRED_URL_SCHEME"] = "https" if app.config["HTTPS"] else "http"
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Strict"
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=2)  # Verwaltung: Abmeldung nach 2 h ohne Nutzung
     n = app.config["TRUSTED_PROXIES"]
     if n > 0:
         app.wsgi_app = NurVonProxy(app.wsgi_app, n, app.config["PROXY_QUELLEN"])

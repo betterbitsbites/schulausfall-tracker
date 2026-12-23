@@ -88,10 +88,11 @@ Meldeformat); die Erfassungsart des Klassen-Tags ist die der ranghöchsten Meldu
   der Zukunft, Stunde 1–12, Schuljahr passend zum Datum. Eine Instanz darf nur für die Schule
   melden, mit der sie angemeldet ist.
 - **Begrenzung der Anfragen:** Anmeldung 5/Stunde je Absender, Meldung 120/Stunde je Instanz,
-  Admin-Login 10/15 Minuten je Absender. Schuldaten (Name, Kreis, Schulform) ändern nur
+  Admin-Login 10/15 Minuten je Absender. Der Speicher dafür ist auf 10 000 Schlüssel begrenzt
+  (abgelaufene zuerst, dann die am längsten unbenutzten). Schuldaten (Name, Kreis, Schulform) ändern nur
   freigeschaltete Instanzen; eine Anmeldung legt eine Schule nur neu an.
 - **Verwaltung** unter `/admin`: Passwort-Login (gehasht), Sitzungscookie `Secure`/`HttpOnly`/
-  `SameSite=Strict`, CSRF-Schutz über Herkunftsprüfung wie in schulausfall; zusätzlich per
+  `SameSite=Strict`, Abmeldung nach 2 Stunden ohne Nutzung und spätestens nach 8 Stunden, CSRF-Schutz über Herkunftsprüfung wie in schulausfall; zusätzlich per
   Einstellung auf bestimmte Netze beschränkbar (lokal: nur LAN).
 - **Hinter Proxy/Tunnel:** Absender-IP nur aus Kopfzeilen übernehmen, wenn das in der
   Konfiguration eingeschaltet ist (`trusted_proxies`) und die Anfrage von einer eingetragenen

@@ -111,3 +111,28 @@ def test_freigabe_leert_auswertungs_cache(client_admin, conn_app):
     assert client_admin.get("/api/v2/auswertung/gesamt").get_json()["zeilen"] == []
     client_admin.post(f"/admin/instanz/{iid}/status", data={"status": "frei"})
     assert client_admin.get("/api/v2/auswertung/gesamt").get_json()["zeilen"] != []
+
+
+def test_sitzung_ist_permanent_mit_ablauf(client_admin, app):
+    client = client_admin
+    assert app.permanent_session_lifetime.total_seconds() <= 8 * 3600
+    cookie = client.get_cookie("session")
+    assert cookie is not None and cookie.expires is not None
+
+
+def test_sitzung_laeuft_nach_hoechstdauer_ab(client_admin, monkeypatch):
+    from datetime import timedelta
+    from tracker import views_admin
+    client = client_admin
+    assert client.get("/admin").status_code == 200
+    monkeypatch.setattr(views_admin, "SITZUNG_MAX", timedelta(seconds=-1))
+    r = client.get("/admin")
+    assert r.status_code == 302 and "/admin/login" in r.headers["Location"]
+    monkeypatch.setattr(views_admin, "SITZUNG_MAX", timedelta(hours=8))
+    assert client.get("/admin").status_code == 302  # Sitzung wurde gelöscht
+
+
+def test_alte_sitzung_ohne_zeitstempel_gilt_nicht(client, conn_app, app):
+    with client.session_transaction() as s:
+        s["admin"] = True  # wie vor dieser Version angelegt
+    assert client.get("/admin").status_code == 302
