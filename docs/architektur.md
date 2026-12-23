@@ -33,7 +33,7 @@ Schulen statt aus Einzelmeldungen. Vorbild und Abgrenzung: die Elternerhebung in
 | | Ansatz | Bewertung |
 |---|---|---|
 | **A** | Eine Flask-App: Annahme-API, Verwaltung und öffentliche Seiten, SQLite | **gewählt**: bekanntes Muster aus schulausfall, ein Dienst, Umzug = Datenverzeichnis kopieren |
-| B | Annahme getrennt; öffentliche Seiten als statische Dateien (z. B. Cloudflare Pages) | später nachrüstbar: Auswertung liefert reine Daten, eine Export-Funktion kann daraus statische Seiten erzeugen. Lokal bringt B keinen Gewinn, solange kein öffentlicher Verkehr ankommt |
+| B | Annahme getrennt; öffentliche Seiten als statische Dateien (z. B. Cloudflare Pages) | als Zusatz vorhanden: `flask statisch ZIEL` erzeugt die öffentlichen Seiten und JSON als Dateien (ohne Filter nach Schule/Stufe) |
 | C | PostgreSQL/Docker | verworfen: Datenmenge (Tausende Zeilen je Schule und Halbjahr) rechtfertigt es nicht |
 
 ## Aufbau
@@ -164,5 +164,4 @@ oder einfache Tabellen, genaue Grenzen der Anfragebegrenzung, Struktur der Templ
 ## Offen (nicht Teil des ersten Ausbaus)
 
 - Stundentafeln für Quoten aus `vp`.
-- Statischer Export (Ansatz B) für den öffentlichen Betrieb.
 - Senden auf Instanz-Seite (Anmeldung, Vorschau mit Zustimmung, Meldung v2 für `plan`).

@@ -8,7 +8,7 @@
 <h1>Wie viel Unterricht fällt aus?</h1>
 <p class="unter">{{ zeitraum_text[:1]|upper }}{{ zeitraum_text[1:] }} ({{ von.strftime("%d.%m.%Y") }} – {{ bis.strftime("%d.%m.%Y") }}) · <a href="/teilnehmer">{{ teilnehmer }} teilnehmende Schule{{ "" if teilnehmer == 1 else "n" }}</a></p>
 </section>
-{{ umschalter('/') }}
+{{ umschalter('/', {'ausfall': '/', 'stattgefunden': '/stattgefunden/'} if statisch else None) }}
 {{ kacheln_m(kacheln) }}
 {% if zeilen|selectattr("vorlaeufig")|list %}
 <p class="hinweis">Werte aus Vertretungsplänen sind bis zum Ende des Halbjahres vorläufig.</p>

@@ -9,7 +9,13 @@
 <h1>Auswertung nach {{ gruppen[gruppe] }}</h1>
 <p class="unter">{{ zeitraum_text }} ({{ von.strftime("%d.%m.%Y") }} – {{ bis.strftime("%d.%m.%Y") }})</p>
 </section>
-<nav class="reiter" aria-label="Auswertung nach">{% for g, t in gruppen.items() %}<a href="/auswertung/{{ g }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}"{% if g == gruppe %} aria-current="page"{% endif %}>{{ t }}</a>{% endfor %}</nav>
+{% set s_z = gewaehlt.zeitraum or (s_aktuell if statisch else '') %}{% set s_v = gewaehlt.vertretung or 'ausfall' %}
+<nav class="reiter" aria-label="Auswertung nach">{% for g, t in gruppen.items() %}<a href="{% if statisch %}{{ s_link(g, s_z, s_v) }}{% else %}/auswertung/{{ g }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}{% endif %}"{% if g == gruppe %} aria-current="page"{% endif %}>{{ t }}</a>{% endfor %}</nav>
+{% if statisch %}
+<details class="auswahl"><summary>Zeitraum: {{ zeitraum_text }}</summary><ul>
+{% for v, t in zeitraeume %}<li><a href="{{ s_link(gruppe, v, s_v) }}"{% if s_z == v %} aria-current="page"{% endif %}>{{ t }}</a></li>{% endfor %}</ul>
+<p class="klein gedaempft">Filter nach Schule und Stufe gibt es in dieser statischen Fassung nicht; die Reiter Schule und Stufe zeigen alle.</p></details>
+{% else %}
 <form method="get" class="auswahl">
 <label><span>Zeitraum</span><select name="zeitraum"><option value="">laufendes Halbjahr</option>
 {% for v, t in zeitraeume %}<option value="{{ v }}"{% if gewaehlt.zeitraum == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
@@ -20,10 +26,11 @@
 {% for k in ('vertretung', 'kreis', 'bundesland', 'schulform') %}{% if gewaehlt[k] %}<input type="hidden" name="{{ k }}" value="{{ gewaehlt[k] }}">{% endif %}{% endfor %}
 <noscript><button>Anzeigen</button></noscript>
 </form>
+{% endif %}
 {% if chips %}<p class="chips">{% for c in chips %}<a href="?{{ c.query }}" title="Filter entfernen">{{ c.text }} <span aria-hidden="true">×</span></a>{% endfor %}</p>{% endif %}
-{{ umschalter('/auswertung/' ~ gruppe) }}
+{{ umschalter('/auswertung/' ~ gruppe, {'ausfall': s_link(gruppe, s_z, 'ausfall'), 'stattgefunden': s_link(gruppe, s_z, 'stattgefunden')} if statisch else None) }}
 {{ kacheln_m(kacheln) }}
 <section class="karte"><h2>Nach {{ gruppen[gruppe] }}</h2>{{ balken_m(balken) }}</section>
 {{ tabelle(zeilen, gruppen[gruppe], namen, gruppe) }}
-<p class="klein"><a href="/api/v2/auswertung/{{ gruppe }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}">Als JSON</a></p>
+<p class="klein"><a href="{% if statisch %}{{ s_json(gruppe, s_z, s_v) }}{% else %}/api/v2/auswertung/{{ gruppe }}{% if gewaehlt %}?{{ gewaehlt|urlencode }}{% endif %}{% endif %}">Als JSON</a></p>
 {% endblock %}

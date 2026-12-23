@@ -11,6 +11,16 @@ from .db import get_db
 
 bp = Blueprint("public", __name__)
 
+
+@bp.app_context_processor
+def _statisch():
+    """Im statischen Export (#3) führen Links auf Pfade statt auf Abfrage-Parameter."""
+    from . import statisch
+    if not request.environ.get("tracker.statisch"):
+        return {"statisch": False}
+    return {"statisch": True, "s_link": statisch.link, "s_json": statisch.json_link,
+            "s_aktuell": statisch.laufendes_halbjahr(date.today())}
+
 CACHE_SEKUNDEN = 300
 _MONAT = re.compile(r"(\d{4})-(\d{2})")
 _HALBJAHR = re.compile(r"(\d{4})-([12])")

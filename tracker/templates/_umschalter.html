@@ -1,5 +1,5 @@
-{% macro umschalter(pfad) %}{% set wahl = request.args.get('vertretung', 'ausfall') %}
+{% macro umschalter(pfad, statische=None) %}{% set wahl = request.args.get('vertretung', 'ausfall') %}
 <div class="umschalter"><span class="etikett">Vertretung zählt als</span>
-<span class="segment">{% for wert, text in [('ausfall', 'Ausfall'), ('stattgefunden', 'stattgefunden')] %}{% set a = request.args.to_dict() %}{% set _ = a.update({'vertretung': wert}) %}<a href="{{ pfad }}?{{ a|urlencode }}"{% if wahl == wert %} class="aktiv" aria-current="true"{% endif %}>{{ text }}</a>{% endfor %}</span>
+<span class="segment">{% for wert, text in [('ausfall', 'Ausfall'), ('stattgefunden', 'stattgefunden')] %}{% set a = request.args.to_dict() %}{% set _ = a.update({'vertretung': wert}) %}<a href="{% if statische %}{{ statische[wert] }}{% else %}{{ pfad }}?{{ a|urlencode }}{% endif %}"{% if wahl == wert %} class="aktiv" aria-current="true"{% endif %}>{{ text }}</a>{% endfor %}</span>
 <span class="klein gedaempft">Vertretung halten oft fach- oder schulfremde Kräfte, häufig ohne Unterricht. <a href="/methodik#vertretung">Mehr</a></span></div>
 {% endmacro %}

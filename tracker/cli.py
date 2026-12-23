@@ -125,6 +125,16 @@ def import_(archiv, force):
     click.echo("Import fertig. Dienst neu starten.")
 
 
+@click.command("statisch")
+@click.argument("ziel")
+@with_appcontext
+def statisch(ziel):
+    """Öffentliche Seiten und JSON als statische Dateien nach ZIEL schreiben (ZIEL wird ersetzt)."""
+    from .statisch import exportieren
+    n = exportieren(current_app._get_current_object(), ziel)
+    click.echo(f"{n} Dateien nach {ziel}")
+
+
 def register(app: Flask) -> None:
-    for befehl in (admin_passwort, backup, export, import_):
+    for befehl in (admin_passwort, backup, export, import_, statisch):
         app.cli.add_command(befehl)

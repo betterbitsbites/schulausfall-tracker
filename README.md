@@ -78,6 +78,21 @@ In `/var/lib/schulausfall-tracker/config.toml` (Beispiel: [install/config.toml.b
 Öffentlich gibt es nur Monate und Halbjahre, auch je Schule, Stufe und Fach, aber nie einzelne
 Klassen, Tage oder Stunden.
 
+### Statt der App: statische Seiten
+
+Die öffentlichen Seiten lassen sich als Dateien erzeugen und von einem beliebigen Webserver oder
+einem Dienst für statische Seiten ausliefern. Die App bleibt dann im Heimnetz, nur die Annahme
+(`/api/v2/anmeldung`, `/meldung`, `/status`, `/zugang`, `/bestaetigung`, `/bestaetigen/…`) muss erreichbar sein.
+
+```sh
+$F statisch /var/www/tracker      # ersetzt das Verzeichnis; z. B. alle 30 Minuten per Timer
+```
+
+Enthalten sind Übersicht, Methodik, Teilnehmer, Impressum, Datenschutz sowie alle Auswertungen je
+Gruppe, Zeitraum (Halbjahre und Monate des laufenden und vorigen Schuljahres) und Zählweise der
+Vertretung, dazu je ein JSON unter `/api/v2/auswertung/<gruppe>/<zeitraum>/<vertretung>.json`.
+Filter nach Schule und Stufe gibt es nur live. Der Export muss im Wurzelverzeichnis der Domain liegen.
+
 ## Weiterentwicklung
 
 Wünsche und offene Punkte stehen als [Issues](../../issues) auf GitHub.
