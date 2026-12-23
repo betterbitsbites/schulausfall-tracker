@@ -14,6 +14,15 @@ TOML_DEFAULTS = {
     "betreiber": "",
     "https": False,
     "proxy_quellen": ["127.0.0.1/32", "::1/128"],
+    # E-Mail-Bestätigung der Instanzen (leer = aus)
+    "smtp_host": "",
+    "smtp_port": 587,
+    "smtp_tls": "starttls",  # starttls | ssl | aus
+    "smtp_benutzer": "",
+    "smtp_passwort": "",
+    "smtp_absender": "",
+    "nur_bestaetigte": False,
+    "basis_url": "",  # Adresse für Links in Mails; leer = Adresse, unter der die Instanz den Tracker aufruft  # Freigabe nur für Instanzen mit bestätigter Adresse
 }
 
 
@@ -45,6 +54,9 @@ def load(overrides: dict | None = None) -> dict:
         for n in cfg[k]:
             ipaddress.ip_network(n, strict=False)
     cfg["HTTPS"] = bool(cfg["HTTPS"])
+    cfg["NUR_BESTAETIGTE"] = bool(cfg["NUR_BESTAETIGTE"])
+    if cfg["SMTP_TLS"] not in ("starttls", "ssl", "aus"):
+        raise ValueError("config.toml: smtp_tls muss starttls, ssl oder aus sein")
     cfg["DATA_DIR"] = data_dir
     cfg["DB_PATH"] = os.path.join(data_dir, "tracker.db")
     cfg["SECRET_KEY"] = _secret_key(data_dir)

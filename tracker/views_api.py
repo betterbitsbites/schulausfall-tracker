@@ -3,7 +3,7 @@ from functools import wraps
 
 from flask import Blueprint, current_app, g, jsonify, request
 
-from . import annahme, begrenzung, instanzen, zugang
+from . import annahme, begrenzung, instanzen, mail, zugang
 from .db import get_db
 from .schema import pruefe_meldung, pruefe_schule
 
@@ -61,8 +61,33 @@ def anmeldung():
         fehler.append("kontakt: höchstens 200 Zeichen")
     if fehler:
         return _fehler(400, fehler)
-    iid, token = instanzen.anmelden(get_db(), daten["schule"], kontakt)
-    return jsonify({"instanz": iid, "token": token, "status": "wartend"}), 201
+    conn = get_db()
+    iid, token = instanzen.anmelden(conn, daten["schule"], kontakt)
+    mail_gesendet = _bestaetigung(conn, iid)
+    return jsonify({"instanz": iid, "token": token, "status": "wartend", "bestaetigung_gesendet": mail_gesendet}), 201
+
+
+def _bestaetigung(conn, iid) -> bool:
+    inst = conn.execute("select * from instanz where id=?", (iid,)).fetchone()
+    try:
+        mail.bestaetigung_senden(conn, current_app.config, inst, current_app.config["BASIS_URL"] or request.host_url)
+        return True
+    except mail.NichtGesendet:
+        return False
+
+
+@bp.post("/bestaetigung")
+@token_required
+def bestaetigung_erneut():
+    """Bestätigungsmail erneut an den Kontakt der Instanz senden."""
+    inst = g.instanz
+    if not begrenzung.erlaubt(f"bestaetigung:{inst['id']}", 5, 24 * 3600):
+        return _fehler(429, "zu viele Anfragen")
+    try:
+        mail.bestaetigung_senden(get_db(), current_app.config, inst, current_app.config["BASIS_URL"] or request.host_url)
+    except mail.NichtGesendet as e:
+        return _fehler(409, str(e))
+    return jsonify({"gesendet": True})
 
 
 @bp.get("/status")
@@ -70,7 +95,10 @@ def anmeldung():
 def status():
     i = g.instanz
     return jsonify({"instanz": i["id"], "status": i["status"],
-                    "zuletzt_gemeldet_am": i["zuletzt_gemeldet_am"]})
+                    "zuletzt_gemeldet_am": i["zuletzt_gemeldet_am"],
+                    "kontakt_bestaetigt": bool(i["kontakt_bestaetigt"]),
+                    "bestaetigung_moeglich": mail.aktiv(current_app.config) and mail.ist_adresse(i["kontakt"]),
+                    "bestaetigung_noetig": current_app.config["NUR_BESTAETIGTE"]})
 
 
 @bp.post("/meldung")

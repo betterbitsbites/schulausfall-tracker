@@ -176,9 +176,16 @@ Die Instanz registriert sich einmal beim Tracker und erhält ein Token. Der Betr
 Instanzen frei (Missbrauchsschutz), bevor ihre Daten in öffentliche Auswertungen eingehen.
 
 `POST /api/v2/anmeldung` mit `{"schule": {…wie oben…}, "kontakt": "<höchstens 200 Zeichen>"}` →
-`201 {"instanz": "<id>", "token": "<token>", "status": "wartend"}`. Das Token wird nur dieses eine Mal
+`201 {"instanz": "<id>", "token": "<token>", "status": "wartend", "bestaetigung_gesendet": true|false}`. Das Token wird nur dieses eine Mal
 übertragen; der Tracker speichert nur seinen Hash. Eine Instanz meldet nur für die Schule, mit der
-sie angemeldet ist. `GET /api/v2/status` (mit Token) liefert Status und letzte Meldung.
+sie angemeldet ist. `GET /api/v2/status` (mit Token) liefert Status, letzte Meldung und zur
+E-Mail-Bestätigung `kontakt_bestaetigt`, `bestaetigung_moeglich` (Mailversand eingerichtet und Kontakt ist
+eine Adresse) und `bestaetigung_noetig` (Freigabe nur mit bestätigter Adresse).
+
+Ist beim Tracker Mailversand eingerichtet und der Kontakt eine E-Mail-Adresse, geht bei der Anmeldung ein
+Bestätigungslink dorthin (7 Tage gültig; der Link zeigt einen Knopf, erst der bestätigt).
+`POST /api/v2/bestaetigung` (mit Token) sendet ihn erneut (frühestens nach 10 Minuten) →
+`200 {"gesendet": true}` oder `409 {"fehler": "<Grund>"}`.
 
 ## Doppelt genutzte Lanis-Zugänge
 

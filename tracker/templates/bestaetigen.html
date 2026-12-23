@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titel %}Adresse bestätigen{% endblock %}
+{% block inhalt %}
+<h1>Adresse bestätigen</h1>
+{% if zustand == "offen" %}
+<p>Bestätigen Sie, dass Sie diese Schulausfall-Instanz angemeldet haben und unter dieser Adresse erreichbar sind.</p>
+<form method="post"><button>Adresse bestätigen</button></form>
+{% elif zustand == "bestaetigt" %}
+<p>Danke, die Adresse ist bestätigt. Die Instanz zeigt das beim nächsten Abgleich an.</p>
+{% else %}
+<p>Der Link ist ungültig oder abgelaufen. In der Instanz unter Einstellungen → Tracker lässt sich eine neue Mail anfordern.</p>
+{% endif %}
+{% endblock %}

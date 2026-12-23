@@ -194,3 +194,19 @@ def impressum():
 @bp.get("/datenschutz")
 def datenschutz():
     return render_template("rechtstext.html", titel="Datenschutz", text=current_app.config["DATENSCHUTZ"])
+
+
+@bp.route("/bestaetigen/<token>", methods=["GET", "POST"])
+def bestaetigen(token):
+    """Bestätigungslink aus der Mail. GET zeigt nur einen Knopf (Mail-Scanner rufen Links auf), POST bestätigt."""
+    from . import begrenzung, mail
+    if not begrenzung.erlaubt(f"bestaetigen:{request.remote_addr}", 20, 3600):
+        return render_template("bestaetigen.html", zustand="ungueltig"), 429
+    conn = get_db()
+    inst = mail.zum_link(conn, token)
+    if inst is None:
+        return render_template("bestaetigen.html", zustand="ungueltig"), 404
+    if request.method == "POST":
+        mail.bestaetigen(conn, inst["id"])
+        return render_template("bestaetigen.html", zustand="bestaetigt")
+    return render_template("bestaetigen.html", zustand="offen")

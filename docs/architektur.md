@@ -112,6 +112,8 @@ Meldeformat); die Erfassungsart des Klassen-Tags ist die der ranghöchsten Meldu
   Rohdaten nie öffentlich.
 - Lanis-Zugänge nur als HMAC eines sha256-Werts (Abgleich doppelt genutzter Zugänge, siehe Meldeformat);
   sichtbar ist nur, welche Instanzen einen Zugang teilen.
+- Optional E-Mail-Bestätigung des Kontakts: gespeichert nur der Hash des Links, Adresse nur für Bestätigung
+  und Rückfragen.
 - Kontaktdaten der Betreiber nur in der Verwaltung; Löschung einer Instanz samt Kontakt möglich,
   ihre Zahlen bleiben auf Wunsch anonym erhalten oder werden mitgelöscht.
 - Impressum und Datenschutzerklärung als Seiten mit Platzhaltertexten in `config.toml`;

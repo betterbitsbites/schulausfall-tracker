@@ -3,6 +3,7 @@
 {% block inhalt %}
 <h1>Verwaltung</h1>
 <form method="post" action="{{ url_for('admin.logout') }}"><button>Abmelden</button></form>
+{% for m in get_flashed_messages() %}<p class="hinweis">{{ m }}</p>{% endfor %}
 <p><a href="{{ url_for('admin.backup') }}">Backup herunterladen</a></p>
 <h2>Instanzen</h2>
 <div class="rollen"><table><thead><tr><th>Schule</th><th>Status</th><th>Kontakt</th><th>angemeldet</th><th>letzte Meldung</th>
@@ -10,7 +11,10 @@
 {% for i in instanzen %}
 <tr><td>{{ i.name or "?" }}<br><small>{{ i.bundesland }}/{{ i.kennung }} · {{ i.id[:8] }}</small>
 {% if geteilt.get(i.id) %}<br><small>gleicher Lanis-Zugang wie {{ geteilt[i.id] | map('truncate', 8, True, '') | join(', ') }}</small>{% endif %}</td>
-<td>{{ i.status }}</td><td>{{ i.kontakt }}</td><td>{{ i.angemeldet_am[:10] }}</td>
+<td>{{ i.status }}</td><td>{{ i.kontakt }}{% if i.kontakt_bestaetigt %}<br><small>bestätigt {{ i.kontakt_bestaetigt[:10] }}</small>
+{% elif i.bestaetigung_gesendet %}<br><small>Bestätigung gesendet {{ i.bestaetigung_gesendet[:10] }}</small>{% endif %}
+{% if mail_aktiv and i.kontakt and not i.kontakt_bestaetigt and i.status != 'geloescht' %}
+<form method="post" action="{{ url_for('admin.bestaetigung', iid=i.id) }}"><button>Bestätigung senden</button></form>{% endif %}</td><td>{{ i.angemeldet_am[:10] }}</td>
 <td>{{ (i.zuletzt_gemeldet_am or "–")[:16] }}</td><td class="zahl">{{ i.tage }}</td><td class="zahl">{{ i.fehler }}</td>
 <td>
 <form method="post" action="{{ url_for('admin.status', iid=i.id) }}">

@@ -46,7 +46,8 @@ def loeschen(conn: sqlite3.Connection, iid: str, daten_behalten: bool) -> None:
     with conn:
         conn.execute("delete from zugang where instanz_id=?", (iid,))
         if daten_behalten:
-            conn.execute("update instanz set kontakt='', status='geloescht', token_hash=? where id=?",
+            conn.execute("update instanz set kontakt='', status='geloescht', token_hash=?, kontakt_bestaetigt=null, "
+                         "bestaetigung_hash=null, bestaetigung_bis=null where id=?",
                          (token_hash(secrets.token_urlsafe(32)), iid))
         else:
             conn.execute("delete from widerspruch where instanz_a=? or instanz_b=?", (iid, iid))

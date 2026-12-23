@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 from urllib.parse import urlparse
 
-from flask import (Blueprint, Response, abort, current_app, redirect, render_template, request,
+from flask import (Blueprint, Response, abort, current_app, flash, redirect, render_template, request,
                    session, url_for)
 from werkzeug.security import check_password_hash
 
@@ -103,13 +103,17 @@ def uebersicht():
         left join schule s on s.bundesland = w.bundesland and s.kennung = w.kennung
         order by w.erkannt_am desc limit 200""").fetchall()
     from .zugang import geteilt
+    from . import mail
     return render_template("admin.html", instanzen=liste, widersprueche=widersprueche, status=STATUS,
+                           mail_aktiv=mail.aktiv(current_app.config),
                            geteilt=geteilt(conn))
 
 
 def _instanz_oder_404(iid: str):
-    if not get_db().execute("select 1 from instanz where id=?", (iid,)).fetchone():
+    inst = get_db().execute("select * from instanz where id=?", (iid,)).fetchone()
+    if not inst:
         abort(404)
+    return inst
 
 
 @bp.post("/instanz/<iid>/status")
@@ -119,7 +123,23 @@ def status(iid):
     neu = request.form.get("status")
     if neu not in STATUS:
         abort(400)
+    if neu == "frei" and current_app.config["NUR_BESTAETIGTE"] and not _instanz_oder_404(iid)["kontakt_bestaetigt"]:
+        flash("Freigabe nur mit bestätigter E-Mail-Adresse (nur_bestaetigte in config.toml).")
+        return redirect(url_for("admin.uebersicht"))
     instanzen.setze_status(get_db(), iid, neu)
+    return redirect(url_for("admin.uebersicht"))
+
+
+@bp.post("/instanz/<iid>/bestaetigung")
+@admin_required
+def bestaetigung(iid):
+    from . import mail
+    inst = _instanz_oder_404(iid)
+    try:
+        mail.bestaetigung_senden(get_db(), current_app.config, inst, current_app.config["BASIS_URL"] or request.host_url)
+        flash("Bestätigungsmail gesendet.")
+    except mail.NichtGesendet as e:
+        flash(f"Nicht gesendet: {e}.")
     return redirect(url_for("admin.uebersicht"))
 
 

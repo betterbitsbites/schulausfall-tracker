@@ -70,6 +70,10 @@ In `/var/lib/schulausfall-tracker/config.toml` (Beispiel: [install/config.toml.b
   und alle teilten sich eine Anfragebegrenzung.
 - Port 8090 dann nicht zusätzlich direkt ins Internet freigeben.
 - `admin_netze` so lassen oder einschränken; `/admin` nicht ins Internet freigeben.
+- Optional E-Mail-Bestätigung: `smtp_*` und `basis_url` eintragen. Neue Instanzen, deren Kontakt eine
+  E-Mail-Adresse ist, bekommen einen Bestätigungslink (7 Tage gültig). Die Verwaltung zeigt
+  „bestätigt“ und kann die Mail erneut senden. Mit `nur_bestaetigte = true` lässt sich nur eine
+  Instanz mit bestätigter Adresse freigeben.
 
 Öffentlich gibt es nur Monate und Halbjahre, auch je Schule, Stufe und Fach, aber nie einzelne
 Klassen, Tage oder Stunden.

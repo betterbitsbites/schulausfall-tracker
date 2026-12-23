@@ -16,3 +16,16 @@ proxy_quellen = ["127.0.0.1/32", "::1/128"]
 
 # Netze, aus denen /admin erreichbar ist. [] = von überall (nur mit gutem Passwort).
 admin_netze = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fc00::/7"]
+
+# E-Mail-Bestätigung neuer Instanzen (leer = aus). Ist der Kontakt bei der Anmeldung eine E-Mail-Adresse,
+# geht ein Bestätigungslink dorthin. Die Adresse wird nie öffentlich gezeigt und beim Löschen entfernt.
+smtp_host = ""
+smtp_port = 587
+smtp_tls = "starttls"   # starttls | ssl | aus
+smtp_benutzer = ""
+smtp_passwort = ""
+smtp_absender = ""      # z. B. "Schulausfall-Tracker <tracker@example.org>"
+# Adresse für die Links in den Mails, z. B. "https://tracker.example.org". Leer = Adresse der Anfrage.
+basis_url = ""
+# true: Instanzen lassen sich nur mit bestätigter Adresse freigeben.
+nur_bestaetigte = false
