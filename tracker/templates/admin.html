@@ -8,7 +8,8 @@
 <div class="rollen"><table><thead><tr><th>Schule</th><th>Status</th><th>Kontakt</th><th>angemeldet</th><th>letzte Meldung</th>
 <th class="zahl">Tage</th><th class="zahl">Fehler</th><th></th></tr></thead><tbody>
 {% for i in instanzen %}
-<tr><td>{{ i.name or "?" }}<br><small>{{ i.bundesland }}/{{ i.kennung }} · {{ i.id[:8] }}</small></td>
+<tr><td>{{ i.name or "?" }}<br><small>{{ i.bundesland }}/{{ i.kennung }} · {{ i.id[:8] }}</small>
+{% if geteilt.get(i.id) %}<br><small>gleicher Lanis-Zugang wie {{ geteilt[i.id] | map('truncate', 8, True, '') | join(', ') }}</small>{% endif %}</td>
 <td>{{ i.status }}</td><td>{{ i.kontakt }}</td><td>{{ i.angemeldet_am[:10] }}</td>
 <td>{{ (i.zuletzt_gemeldet_am or "–")[:16] }}</td><td class="zahl">{{ i.tage }}</td><td class="zahl">{{ i.fehler }}</td>
 <td>

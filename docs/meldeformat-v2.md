@@ -180,6 +180,20 @@ Instanzen frei (Missbrauchsschutz), bevor ihre Daten in öffentliche Auswertunge
 übertragen; der Tracker speichert nur seinen Hash. Eine Instanz meldet nur für die Schule, mit der
 sie angemeldet ist. `GET /api/v2/status` (mit Token) liefert Status und letzte Meldung.
 
+## Doppelt genutzte Lanis-Zugänge
+
+Richten zwei Instanzen denselben Lanis-Zugang ein (z. B. beide Elternteile), rufen sie Lanis doppelt
+ab und melden dieselben Kurse zweimal. Die Instanz gleicht deshalb ihre Zugänge ab, ohne sie zu verraten:
+
+`POST /api/v2/zugang` (mit Token) mit `{"zugaenge": ["<sha256-hex>", …]}`, je Lanis-Zugang
+`sha256("<schulnummer>:<benutzer in Kleinbuchstaben>")`, höchstens 50 Werte →
+`200 {"doppelt": [<die gesendeten Werte, die auch eine andere Instanz gemeldet hat>]}`.
+
+- Jeder Abgleich ersetzt die Liste der Instanz; eine leere Liste löscht sie.
+- Der Tracker speichert nur `HMAC(secret_key, wert)`, nie Namen oder den gesendeten Wert.
+- Gelöschte Instanzen zählen nicht; beim Löschen einer Instanz wird ihre Liste gelöscht.
+- Die Instanz sendet nur, solange das Senden eingeschaltet ist, und zeigt bei „doppelt“ einen Hinweis.
+
 ## Offene Punkte
 
 - Stundentafeln je Bundesland/Schulform/Stufe für die Schätzung bei `vp` (Quelle, Pflege).

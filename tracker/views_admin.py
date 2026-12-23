@@ -102,7 +102,9 @@ def uebersicht():
         select w.*, s.name from widerspruch w
         left join schule s on s.bundesland = w.bundesland and s.kennung = w.kennung
         order by w.erkannt_am desc limit 200""").fetchall()
-    return render_template("admin.html", instanzen=liste, widersprueche=widersprueche, status=STATUS)
+    from .zugang import geteilt
+    return render_template("admin.html", instanzen=liste, widersprueche=widersprueche, status=STATUS,
+                           geteilt=geteilt(conn))
 
 
 def _instanz_oder_404(iid: str):

@@ -110,6 +110,8 @@ Meldeformat); die Erfassungsart des Klassen-Tags ist die der ranghöchsten Meldu
   und Fach) sind kombinierbar, Werte einzelner Schulen sind also öffentlich; nie einzelne Klassen,
   Tage oder Stunden. Auswertungen werden 5 Minuten zwischengespeichert.
   Rohdaten nie öffentlich.
+- Lanis-Zugänge nur als HMAC eines sha256-Werts (Abgleich doppelt genutzter Zugänge, siehe Meldeformat);
+  sichtbar ist nur, welche Instanzen einen Zugang teilen.
 - Kontaktdaten der Betreiber nur in der Verwaltung; Löschung einer Instanz samt Kontakt möglich,
   ihre Zahlen bleiben auf Wunsch anonym erhalten oder werden mitgelöscht.
 - Impressum und Datenschutzerklärung als Seiten mit Platzhaltertexten in `config.toml`;

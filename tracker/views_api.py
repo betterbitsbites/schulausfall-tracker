@@ -1,9 +1,9 @@
 from datetime import date, datetime, timedelta
 from functools import wraps
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
-from . import annahme, begrenzung, instanzen
+from . import annahme, begrenzung, instanzen, zugang
 from .db import get_db
 from .schema import pruefe_meldung, pruefe_schule
 
@@ -95,3 +95,16 @@ def meldung():
         return _fehler(400, fehler)
     n = annahme.speichern(conn, inst, m, abgelehnt, datetime.now())
     return jsonify({"angenommen": n, "abgelehnt": abgelehnt})
+
+
+@bp.post("/zugang")
+@token_required
+def zugang_abgleichen():
+    """Doppelt genutzte Lanis-Zugänge: {"zugaenge": [sha256-hex, ...]} -> {"doppelt": [...]}"""
+    inst = g.instanz
+    if not begrenzung.erlaubt(f"zugang:{inst['id']}", 30, 3600):
+        return _fehler(429, "zu viele Anfragen")
+    liste = zugang.pruefen(request.get_json(silent=True))
+    if liste is None:
+        return _fehler(400, [f"JSON {{\"zugaenge\": [...]}} mit höchstens {zugang.MAX_ZUGAENGE} sha256-Werten (hex) erwartet"])
+    return jsonify({"doppelt": zugang.abgleichen(get_db(), current_app.config["SECRET_KEY"], inst["id"], liste)})
