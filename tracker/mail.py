@@ -16,6 +16,8 @@ from email.message import EmailMessage
 log = logging.getLogger(__name__)
 GUELTIG = timedelta(days=7)
 ABSTAND = timedelta(minutes=10)  # frühestens erneut senden
+JE_ADRESSE_TAG = 3      # Bestätigungsmails an dieselbe Adresse je Tag (über alle Instanzen)
+INSGESAMT_STUNDE = 30   # Bestätigungsmails insgesamt je Stunde: Missbrauch als Mailschleuder begrenzen
 _ADRESSE = re.compile(r"[^@\s<>\"',;]+@[^@\s<>\"',;]+\.[A-Za-z]{2,}")
 
 
@@ -63,6 +65,11 @@ def bestaetigung_senden(conn: sqlite3.Connection, cfg, inst: sqlite3.Row, basis:
     jetzt = datetime.now()
     if inst["bestaetigung_gesendet"] and datetime.fromisoformat(inst["bestaetigung_gesendet"]) > jetzt - ABSTAND:
         raise NichtGesendet("gerade erst gesendet")
+    from . import begrenzung
+    adresse = inst["kontakt"].strip().lower()
+    if not begrenzung.erlaubt(f"mail:{_hash(adresse)}", JE_ADRESSE_TAG, 24 * 3600) or \
+            not begrenzung.erlaubt("mail:alle", INSGESAMT_STUNDE, 3600):
+        raise NichtGesendet("zu viele Bestätigungsmails, später erneut versuchen")
     token = secrets.token_urlsafe(24)
     link = f"{basis.rstrip('/')}/bestaetigen/{token}"
     text = (f"Guten Tag,\n\nmit dieser Adresse wurde eine Schulausfall-Instanz beim Schulausfall-Tracker angemeldet "

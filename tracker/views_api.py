@@ -130,7 +130,9 @@ def meldung():
 def zugang_abgleichen():
     """Doppelt genutzte Lanis-Zugänge: {"zugaenge": [sha256-hex, ...]} -> {"doppelt": [...]}"""
     inst = g.instanz
-    if not begrenzung.erlaubt(f"zugang:{inst['id']}", 30, 3600):
+    if inst["status"] != "frei":
+        return _fehler(409, "erst nach der Freigabe")
+    if not begrenzung.erlaubt(f"zugang:{inst['id']}", 24, 24 * 3600):
         return _fehler(429, "zu viele Anfragen")
     liste = zugang.pruefen(request.get_json(silent=True))
     if liste is None:

@@ -124,3 +124,18 @@ def test_adresse_erkennen():
     assert mail.ist_adresse(" a.b@example.org ")
     for x in ("", "a@b", "a b@example.org", "x@example.org, y@example.org", "<a@example.org>"):
         assert not mail.ist_adresse(x)
+
+
+def test_mails_je_adresse_begrenzt(client, postfach, conn_app):
+    for _ in range(4):
+        anmelden(client, "Eltern@Example.org")
+    assert len(postfach) == mail.JE_ADRESSE_TAG  # auch über mehrere Instanzen, Groß/klein egal
+    assert anmelden(client, "andere@example.org")["bestaetigung_gesendet"] is True
+
+
+def test_mails_insgesamt_begrenzt(client, postfach, monkeypatch):
+    monkeypatch.setattr(mail, "INSGESAMT_STUNDE", 2)
+    from tracker import begrenzung
+    ergebnisse = [anmelden(client, f"a{i}@example.org")["bestaetigung_gesendet"] for i in range(3)]
+    begrenzung.leeren()
+    assert ergebnisse == [True, True, False]

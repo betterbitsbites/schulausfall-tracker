@@ -184,7 +184,8 @@ eine Adresse) und `bestaetigung_noetig` (Freigabe nur mit bestätigter Adresse).
 
 Ist beim Tracker Mailversand eingerichtet und der Kontakt eine E-Mail-Adresse, geht bei der Anmeldung ein
 Bestätigungslink dorthin (7 Tage gültig; der Link zeigt einen Knopf, erst der bestätigt).
-`POST /api/v2/bestaetigung` (mit Token) sendet ihn erneut (frühestens nach 10 Minuten) →
+`POST /api/v2/bestaetigung` (mit Token) sendet ihn erneut (frühestens nach 10 Minuten; je Adresse
+höchstens 3 Mails am Tag, insgesamt 30 je Stunde) →
 `200 {"gesendet": true}` oder `409 {"fehler": "<Grund>"}`.
 
 ## Doppelt genutzte Lanis-Zugänge
@@ -193,12 +194,14 @@ Richten zwei Instanzen denselben Lanis-Zugang ein (z. B. beide Elternteile), ruf
 ab und melden dieselben Kurse zweimal. Die Instanz gleicht deshalb ihre Zugänge ab, ohne sie zu verraten:
 
 `POST /api/v2/zugang` (mit Token) mit `{"zugaenge": ["<sha256-hex>", …]}`, je Lanis-Zugang
-`sha256("<schulnummer>:<benutzer in Kleinbuchstaben>")`, höchstens 50 Werte →
-`200 {"doppelt": [<die gesendeten Werte, die auch eine andere Instanz gemeldet hat>]}`.
+`sha256("<schulnummer>:<benutzer in Kleinbuchstaben>")`, höchstens 10 Werte →
+`200 {"doppelt": [<die gesendeten Werte, die auch eine andere freigegebene Instanz gemeldet hat>]}`.
+Nur freigegebene Instanzen dürfen abgleichen (sonst `409`), höchstens 24-mal am Tag: Wer sich nur
+anmeldet, kann so keine erratenen Benutzernamen prüfen.
 
 - Jeder Abgleich ersetzt die Liste der Instanz; eine leere Liste löscht sie.
 - Der Tracker speichert nur `HMAC(secret_key, wert)`, nie Namen oder den gesendeten Wert.
-- Gelöschte Instanzen zählen nicht; beim Löschen einer Instanz wird ihre Liste gelöscht.
+- Nur freigegebene Instanzen zählen; beim Löschen einer Instanz wird ihre Liste gelöscht.
 - Die Instanz sendet nur, solange das Senden eingeschaltet ist, und zeigt bei „doppelt“ einen Hinweis.
 
 ## Offene Punkte
